@@ -1,0 +1,172 @@
+"""How to open an agent: the choice of the user and the command it becomes."""
+
+import json
+from dataclasses import dataclass, field
+
+from tropeiro.domain import reasoning
+from tropeiro.domain.agent import (
+    Agent,
+    Origin,
+    Permission,
+    Session,
+    origins_for,
+    permissions_for,
+    sessions_for,
+)
+
+RECOMMENDED_CONTEXT_TOKENS = 64_000  # what Ollama recommends for agents
+
+_OPENCODE_RULES = {  # "execute" runs scripts with network access, so it follows the others
+    Permission.ASK: {"edit": "ask", "bash": "ask", "execute": "ask"},
+    Permission.READ_ONLY: {"edit": "deny", "bash": "deny", "execute": "deny"},
+}
+_CLAUDE_MODES = {
+    Permission.PLAN: "plan",
+    Permission.ASK: "manual",
+    Permission.ACCEPT_EDITS: "acceptEdits",
+    Permission.AUTO: "auto",
+}
+_CLAUDE_SESSIONS = {Session.CONTINUE: ("--continue",), Session.PICK: ("--resume",)}
+_CLAUDE_MODEL_ALIASES = ("FABLE", "OPUS", "SONNET", "HAIKU")
+_CODEX_SESSIONS = {Session.CONTINUE: ("resume", "--last"), Session.PICK: ("resume",)}
+_CODEX_SANDBOX = {
+    Permission.READ_ONLY: ("--sandbox", "read-only", "--ask-for-approval", "on-request"),
+    Permission.WORKSPACE: ("--sandbox", "workspace-write", "--ask-for-approval", "on-request"),
+    Permission.WORKSPACE_UNATTENDED: ("--sandbox", "workspace-write", "--ask-for-approval", "never"),
+}
+
+
+class InvalidChoiceError(ValueError):
+    """The agent does not accept this combination."""
+
+
+@dataclass(frozen=True)
+class LaunchChoice:
+    agent: Agent
+    origin: Origin
+    directory: str
+    model: str | None = None  # None: the default of the account
+    effort: str | None = None
+    permission: Permission = Permission.DEFAULT
+    session: Session = Session.NEW
+    context_tokens: int | None = None
+
+    def __post_init__(self) -> None:
+        if self.origin not in origins_for(self.agent):
+            raise InvalidChoiceError(f"{self.agent} does not open with {self.origin}")
+        if self.origin is Origin.OLLAMA and not self.model:
+            raise InvalidChoiceError("a local model must be chosen")
+        if self.permission not in permissions_for(self.agent, self.origin):
+            raise InvalidChoiceError(f"{self.agent} does not accept {self.permission}")
+        if self.session not in sessions_for(self.agent):
+            raise InvalidChoiceError(f"{self.agent} does not accept {self.session}")
+
+    @property
+    def effort_value(self) -> str | None:
+        # Models that only switch reasoning on take any named effort as "on".
+        return "high" if self.effort == reasoning.ON else self.effort
+
+
+@dataclass(frozen=True)
+class LaunchPlan:
+    command: list[str]
+    set_env: dict[str, str] = field(default_factory=dict)
+    unset_env: tuple[str, ...] = ()
+
+
+def has_enough_context(context_tokens: int | None) -> bool:
+    return context_tokens is not None and context_tokens >= RECOMMENDED_CONTEXT_TOKENS
+
+
+def build_plan(choice: LaunchChoice, api_url: str) -> LaunchPlan:
+    builders = {Agent.OPENCODE: _plan_opencode, Agent.CLAUDE: _plan_claude, Agent.CODEX: _plan_codex}
+    return builders[choice.agent](choice, api_url)
+
+
+def _plan_opencode(choice: LaunchChoice, api_url: str) -> LaunchPlan:
+    # The background server of opencode would not see the settings of this launch.
+    command = ["opencode", "--standalone"]
+    if choice.permission is Permission.APPROVE_ALL:
+        command.append("--auto")
+    if choice.session is Session.CONTINUE:
+        command.append("--continue")
+    env = {
+        "OPENCODE_CONFIG_CONTENT": json.dumps(_opencode_config(choice, api_url)),
+        "OPENCODE_DISABLE_FREE_MODELS": "1",  # the free models of opencode run in the cloud
+    }
+    return LaunchPlan(command, env)
+
+
+def _opencode_config(choice: LaunchChoice, api_url: str) -> dict:
+    # Without ":latest" the name matches opencode.json and keeps the limits set there.
+    model = choice.model.removesuffix(":latest")
+    options = {"reasoningEffort": choice.effort_value} if choice.effort_value else {}
+    config = {
+        "model": f"ollama/{model}",
+        "provider": {
+            "ollama": {
+                "npm": "@ai-sdk/openai-compatible",
+                "options": {"baseURL": f"{api_url}/v1"},
+                "models": {model: {"options": options}},
+            }
+        },
+        # While starting, opencode may swap the default model for another one it loaded first,
+        # even from the cloud. Pinning the agents and allowing only Ollama prevents that.
+        "agent": {name: {"model": f"ollama/{model}"} for name in ("build", "plan")},
+        "enabled_providers": ["ollama"],
+    }
+    if choice.permission in _OPENCODE_RULES:
+        config["permission"] = _OPENCODE_RULES[choice.permission]
+    return config
+
+
+def _plan_claude(choice: LaunchChoice, api_url: str) -> LaunchPlan:
+    command = ["claude"]
+    if choice.model:
+        command += ["--model", choice.model]
+    if choice.effort_value in reasoning.CLAUDE_EFFORTS:
+        command += ["--effort", choice.effort_value]
+    if choice.permission in _CLAUDE_MODES:
+        command += ["--permission-mode", _CLAUDE_MODES[choice.permission]]
+    command += _CLAUDE_SESSIONS.get(choice.session, ())
+    if choice.origin is Origin.ACCOUNT:
+        return LaunchPlan(command)
+    # These would send the conversation to another service.
+    unset = ("CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY")
+    return LaunchPlan(command, _claude_local_env(choice, api_url), unset)
+
+
+def _claude_local_env(choice: LaunchChoice, api_url: str) -> dict[str, str]:
+    env = {
+        "ANTHROPIC_BASE_URL": api_url,
+        "ANTHROPIC_AUTH_TOKEN": "ollama",  # required by Claude Code, ignored by Ollama
+        "ANTHROPIC_API_KEY": "",
+        "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+        "CLAUDE_CODE_SUBAGENT_MODEL": choice.model,
+        "CLAUDE_CODE_SUBAGENT_MODEL_FORCE": "1",
+    }
+    # Internal tasks ask for these aliases and must use the chosen model too.
+    env |= {f"ANTHROPIC_DEFAULT_{alias}_MODEL": choice.model for alias in _CLAUDE_MODEL_ALIASES}
+    if choice.context_tokens:
+        # Otherwise Claude Code assumes 1 million tokens for a model it does not know.
+        env["CLAUDE_CODE_MAX_CONTEXT_TOKENS"] = str(choice.context_tokens)
+    if choice.effort == reasoning.OFF:
+        env["MAX_THINKING_TOKENS"] = "0"
+    return env
+
+
+def _plan_codex(choice: LaunchChoice, api_url: str) -> LaunchPlan:
+    command = ["codex", *_CODEX_SESSIONS.get(choice.session, ())]
+    env = {}
+    if choice.origin is Origin.OLLAMA:
+        # The background server of Codex would not see the options of this launch.
+        command += ["--oss", "--local-provider", "ollama", "--no-daemon"]
+        env["CODEX_OSS_BASE_URL"] = f"{api_url}/v1"
+        if choice.context_tokens:
+            command += ["-c", f"model_context_window={choice.context_tokens}"]
+    if choice.model:
+        command += ["--model", choice.model]
+    if choice.effort_value:
+        command += ["-c", f'model_reasoning_effort="{choice.effort_value}"']
+    command += _CODEX_SANDBOX.get(choice.permission, ())
+    return LaunchPlan(command, env)

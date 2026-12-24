@@ -1,0 +1,32 @@
+# Changelog
+
+As mudanças do Tropeiro, da mais nova para a mais antiga. As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/):
+
+- **maior** (2.0.0): perde algo que já funcionava, como uma opção de linha de comando ou os dados salvos;
+- **menor** (1.1.0): funcionalidade nova;
+- **correção** (1.0.1): conserto ou ajuste, sem nada novo.
+
+Antes da 1.0.0, o que seria uma versão maior sobe a menor. Cada mudança entra primeiro em **Não lançado**. Ao criar a tag, essa seção vira a versão nova, com a data.
+
+## [Não lançado]
+
+## [0.1.0] - 2026-12-24
+
+Primeira versão.
+
+### Novo
+
+- **Controle do serviço:** inicia, para e reinicia o Ollama, e define se ele liga junto com o computador. Pede confirmação antes de interromper uma resposta.
+- **Modelos na memória:** mostra quanto cada um ocupa e quando sai, e libera a memória sem parar o Ollama.
+- **Modelos instalados:** lista os modelos do disco e apaga os que não estão em uso.
+- **Instalar modelos:** tabela com a biblioteca do Ollama, com busca, ordenação e favoritos. Instala a versão escolhida, com progresso e cancelamento.
+- **Nota de 0 a 5:** diz se cada modelo e cada versão da tabela cabe na GPU e na memória do computador.
+- **Uso da GPU:** carga e memória da placa AMD, atualizadas a cada 2 segundos.
+- **Logs:** as últimas linhas do log do serviço.
+- **Abrir agente:** abre o opencode, o Claude Code ou o Codex no terminal, com modelo, raciocínio, permissões, conversa e pasta. Avisa quando o conteúdo do projeto vai para a nuvem e quando o contexto do modelo é pequeno.
+- **Abrir o último agente:** repete a última abertura pelo botão direito no ícone.
+- **Dados salvos:** favoritos, configurações e escolhas de cada agente ficam em um banco SQLite, em `~/.local/share/tropeiro/tropeiro.db`.
+- **Atalho no menu do GNOME:** criado por `make install`.
+
+[Não lançado]: https://github.com/marcelofabianov/tropeiro/compare/v0.1.0...develop
+[0.1.0]: https://github.com/marcelofabianov/tropeiro/releases/tag/v0.1.0

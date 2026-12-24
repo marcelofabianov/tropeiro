@@ -1,0 +1,208 @@
+"""Chooses a coding agent and how to open it in the terminal."""
+
+import sqlite3
+from functools import partial
+from pathlib import Path
+
+from gi.repository import Adw, Gio, GLib, Gtk
+
+from tropeiro.domain.agent import Agent, Origin, origins_for, permissions_for, sessions_for
+from tropeiro.domain.launch import LaunchChoice
+from tropeiro.domain.model import InstalledModel, ModelDetails
+from tropeiro.domain.reasoning import CLAUDE_ACCOUNT_MODELS, AccountModel, Efforts, ollama_efforts
+from tropeiro.infrastructure.agent_launcher import installed_agents, open_in_terminal
+from tropeiro.infrastructure.choice_store import ChoiceStore
+from tropeiro.infrastructure.codex_catalog import list_codex_models
+from tropeiro.infrastructure.ollama_api import OllamaApi
+from tropeiro.ui import labels
+from tropeiro.ui.widgets import ChoiceRow, close_on_escape, show_toast, with_header
+
+_SPACING = 18
+
+
+class AgentWindow(Adw.Window):
+    def __init__(self, parent: Gtk.Window, api: OllamaApi, store: ChoiceStore) -> None:
+        super().__init__(
+            title="Abrir agente", transient_for=parent, modal=True, default_width=580, default_height=640
+        )
+        self._api = api
+        self._store = store
+        self._saved = store.load()
+        self._context_tokens: int | None = None
+        self._account_efforts: dict[str | None, Efforts] = {}
+        self._query = 0  # discards answers to choices that have already changed
+        self.directory = str(Path.home())
+        self._create_rows()
+        self._build()
+        self._show_agents()
+
+    def _create_rows(self) -> None:
+        self.agents = ChoiceRow("Agente", self._on_agent_changed)
+        self.origins = ChoiceRow("Modelos", self._on_origin_changed)
+        self.models = ChoiceRow("Modelo", self._on_model_changed)
+        self.efforts = ChoiceRow("Raciocínio")
+        self.permissions = ChoiceRow("Permissões", self._explain)
+        self.sessions = ChoiceRow("Conversa", self._explain)
+        self.directory_row = Adw.ActionRow(title="Pasta", activatable=True, use_markup=False)
+        self.directory_row.add_suffix(Gtk.Image(icon_name="folder-open-symbolic"))
+        self.directory_row.connect("activated", self._pick_directory)
+        self.destination = Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER)
+        self.open_button = Gtk.Button(label="Abrir", halign=Gtk.Align.CENTER, sensitive=False)
+        self.open_button.add_css_class("pill")
+        self.open_button.add_css_class("suggested-action")
+        self.open_button.connect("clicked", self._open)
+
+    def _build(self) -> None:
+        choices = Adw.PreferencesGroup()
+        choice_rows = (self.agents, self.origins, self.models, self.efforts, self.permissions, self.sessions)
+        for row in (*choice_rows, self.directory_row):
+            choices.add(row)
+        footer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=_SPACING)
+        footer.append(self.destination)
+        footer.append(self.open_button)
+        footer_group = Adw.PreferencesGroup()
+        footer_group.add(footer)
+        page = Adw.PreferencesPage()
+        page.add(choices)
+        page.add(footer_group)
+        self.toasts = Adw.ToastOverlay(child=page)
+        self.set_content(with_header(self.toasts))
+        close_on_escape(self)
+
+    @property
+    def _previous(self) -> LaunchChoice | None:
+        """What was saved for the chosen agent."""
+        return self._saved.by_agent.get(self.agents.value)
+
+    def _show_agents(self) -> None:
+        installed = installed_agents()
+        if not installed:
+            names = ", ".join(labels.AGENTS.values())
+            self.destination.set_text(f"Nenhum agente instalado ({names}).")
+            return
+        self.agents.fill([(labels.AGENTS[agent], agent) for agent in installed], self._saved.last_agent)
+        self._on_agent_changed()
+
+    def _on_agent_changed(self) -> None:
+        agent, previous = self.agents.value, self._previous
+        if previous and Path(previous.directory).is_dir():
+            self.directory = previous.directory
+        self.directory_row.set_subtitle(self.directory)
+        origins = [(labels.name_origin(agent, origin), origin) for origin in origins_for(agent)]
+        self.origins.fill(origins, previous and previous.origin)
+        sessions = [(labels.describe_session(agent, item)[0], item) for item in sessions_for(agent)]
+        self.sessions.fill(sessions, previous and previous.session)
+        self._show_permissions(previous and previous.permission)
+        self.load_models()
+
+    def _on_origin_changed(self) -> None:
+        self._show_permissions(self.permissions.value)
+        self.load_models()
+
+    def _show_permissions(self, current: object) -> None:
+        agent = self.agents.value
+        allowed = permissions_for(agent, self.origins.value)
+        self.permissions.fill([(labels.describe_permission(agent, p)[0], p) for p in allowed], current)
+        self._explain()
+
+    def _explain(self) -> None:
+        agent = self.agents.value
+        self.permissions.set_subtitle(labels.describe_permission(agent, self.permissions.value)[1])
+        self.sessions.set_subtitle(labels.describe_session(agent, self.sessions.value)[1])
+
+    def _start_query(self) -> int:
+        """Blocks opening until the answer arrives and returns the number that identifies it."""
+        self._query += 1
+        self._context_tokens = None
+        self.open_button.set_sensitive(False)
+        self.efforts.set_sensitive(False)
+        self.destination.set_text("")
+        return self._query
+
+    def load_models(self) -> None:
+        query = self._start_query()
+        self.models.set_sensitive(False)
+        if self.origins.value is Origin.OLLAMA:
+            self._api.list_installed(partial(self._on_ollama_models, query))
+        elif self.agents.value is Agent.CLAUDE:
+            self._on_account_models(query, CLAUDE_ACCOUNT_MODELS)
+        else:
+            list_codex_models(partial(self._on_account_models, query))
+
+    def _on_ollama_models(self, query: int, models: list[InstalledModel] | None, _error: str | None) -> None:
+        if query != self._query:
+            return
+        if models:
+            self._show_models([(name, name) for name in sorted(model.name for model in models)])
+        elif models is None:
+            self.destination.set_text("O Ollama não respondeu. Inicie-o para usar os modelos locais.")
+        else:
+            self.destination.set_text("Nenhum modelo instalado no Ollama.")
+
+    def _on_account_models(self, query: int, models: tuple[AccountModel, ...]) -> None:
+        if query == self._query:
+            self._account_efforts = {model.id: model.efforts for model in models}
+            self._show_models([(model.name or labels.ACCOUNT_DEFAULT_MODEL, model.id) for model in models])
+
+    def _show_models(self, items: list[tuple[str, str | None]]) -> None:
+        self.models.fill(items, self._previous and self._previous.model)
+        self._on_model_changed()
+
+    def _on_model_changed(self) -> None:
+        query = self._start_query()
+        if self.origins.value is Origin.ACCOUNT:
+            self._show_efforts(self._account_efforts[self.models.value])
+        else:
+            self._api.read_details(self.models.value, partial(self._on_details, query))
+
+    def _on_details(self, query: int, details: ModelDetails | None, _error: str | None) -> None:
+        if query == self._query:
+            details = details or ModelDetails()
+            self._context_tokens = details.context_tokens
+            self._show_efforts(ollama_efforts(details, self.agents.value))
+
+    def _show_efforts(self, efforts: Efforts) -> None:
+        items = [(labels.name_effort(effort), effort) for effort in efforts]
+        self.efforts.fill(items, self._previous and self._previous.effort)
+        self.destination.set_text(
+            labels.describe_destination(self.agents.value, self.origins.value, self._context_tokens)
+        )
+        self.open_button.set_sensitive(True)
+
+    def _pick_directory(self, _row: Adw.ActionRow) -> None:
+        folder = Gio.File.new_for_path(self.directory)
+        Gtk.FileDialog(title="Pasta do projeto", initial_folder=folder).select_folder(
+            self, None, self._on_directory_picked
+        )
+
+    def _on_directory_picked(self, dialog: Gtk.FileDialog, task: Gio.AsyncResult) -> None:
+        try:
+            directory = dialog.select_folder_finish(task).get_path()
+        except GLib.Error:
+            return  # canceled
+        if directory:
+            self.directory = directory
+            self.directory_row.set_subtitle(directory)
+
+    def _open(self, _button: Gtk.Button) -> None:
+        choice = LaunchChoice(
+            agent=self.agents.value,
+            origin=self.origins.value,
+            directory=self.directory,
+            model=self.models.value,
+            effort=self.efforts.value,
+            permission=self.permissions.value,
+            session=self.sessions.value,
+            context_tokens=self._context_tokens,
+        )
+        try:
+            self._store.save(choice)
+        except sqlite3.Error as error:
+            show_toast(self.toasts, f"Não foi possível salvar as escolhas: {error}")
+            return
+        self._saved = self._store.load()
+        failure = open_in_terminal(choice)
+        if failure:
+            show_toast(self.toasts, labels.describe_failure(failure, choice))
+        else:
+            self.close()

@@ -1,31 +1,47 @@
-# Guia do Ollama Monitor
+# Guia do Tropeiro
 
 Como usar cada parte do aplicativo. As imagens usam modelos de exemplo.
 
+- [Abrir o Tropeiro](#abrir-o-tropeiro)
 - [Ligar e desligar o Ollama](#ligar-e-desligar-o-ollama)
+- [Ver o uso da GPU](#ver-o-uso-da-gpu)
 - [Liberar a memória](#liberar-a-memória)
+- [Instalar modelos](#instalar-modelos)
 - [Apagar modelos que você não usa](#apagar-modelos-que-você-não-usa)
 - [Abrir um agente de código](#abrir-um-agente-de-código)
 - [Ver os logs](#ver-os-logs)
+- [Onde ficam os seus dados](#onde-ficam-os-seus-dados)
 - [Problemas comuns](#problemas-comuns)
+
+## Abrir o Tropeiro
+
+Na primeira vez, abra um terminal na pasta do projeto e rode `make install`. Depois disso, o **Tropeiro** aparece no menu do GNOME. Se você mudar a pasta de lugar, rode o comando de novo.
+
+As janelas que se abrem a partir da principal fecham com **Esc**.
 
 ## Ligar e desligar o Ollama
 
-Abra o **Ollama Monitor** pelo menu do GNOME. O título mostra o estado do serviço. Se ele estiver parado, clique em **Iniciar** e digite a sua senha.
+O título da janela mostra o estado do serviço, atualizado a cada 2 segundos. Se ele estiver parado, clique em **Iniciar**.
 
-<img src="docs/imagens/parado.png" width="300" alt="Janela com o serviço parado e o botão Iniciar">
+<img src="_docs/imagens/parado.png" width="300" alt="Janela com o serviço parado e o botão Iniciar">
 
 Com o Ollama ligado, a janela mostra também o uso da GPU e os modelos na memória.
 
-<img src="docs/imagens/principal.png" width="300" alt="Janela com o serviço em execução">
+<img src="_docs/imagens/principal.png" width="300" alt="Janela com o serviço em execução">
 
 - **Parar:** desliga o Ollama e libera toda a memória que ele usa.
 - **Reiniciar:** desliga e liga de novo. Ajuda quando ele trava.
 - **Ligar junto com o computador:** ativa ou desativa a inicialização automática. Não liga nem desliga o Ollama na hora.
 
-Se houver um modelo na memória, o aplicativo confirma antes de parar ou reiniciar, porque uma resposta em andamento seria cortada.
+O sistema pode pedir a sua senha em cada uma dessas ações. O Tropeiro não a vê nem a guarda.
 
-<img src="docs/imagens/confirmar-parada.png" width="300" alt="Confirmação antes de parar o Ollama">
+O aplicativo confirma antes de parar ou reiniciar se houver um modelo na memória ou sendo instalado, porque a resposta ou o download seria interrompido.
+
+<img src="_docs/imagens/confirmar-parada.png" width="300" alt="Confirmação antes de parar o Ollama">
+
+## Ver o uso da GPU
+
+O bloco **GPU** mostra a **carga**, que é o quanto a placa está trabalhando, e a **memória** ocupada por todos os programas, não só pelo Ollama. Só funciona com placas AMD que usam o driver `amdgpu`.
 
 ## Liberar a memória
 
@@ -33,15 +49,79 @@ Em **Modelos na memória**, cada linha mostra quanto o modelo ocupa e em quanto 
 
 Clique em **Liberar** para tirá-lo da memória agora. O Ollama continua ligado, o modelo continua instalado e não é preciso senha. Se ele estiver respondendo, sai quando terminar.
 
+## Instalar modelos
+
+1. Clique em **Instalar modelos**. A tabela mostra a biblioteca do Ollama, do mais baixado para o menos baixado.
+
+   <img src="_docs/imagens/instalar-modelos.png" width="640" alt="Tabela de modelos com favoritos, busca e um download em andamento">
+
+2. Clique no modelo para ver as versões, com tamanho, nota e contexto, e escolha uma em **Instalar**.
+
+   <img src="_docs/imagens/versoes.png" width="480" alt="Versões de um modelo, com tamanho, nota, contexto e o botão Instalar">
+
+3. Acompanhe o progresso na tabela ou na janela principal. Dá para instalar mais de um modelo ao mesmo tempo.
+
+   <img src="_docs/imagens/instalando.png" width="300" alt="Janela principal com um modelo sendo instalado">
+
+O download continua se você fechar a tabela, mas para se você fechar o Tropeiro, que avisa antes. O **X** ao lado do progresso cancela. Para continuar de onde parou, instale o mesmo modelo de novo.
+
+O Ollama precisa estar ligado para instalar. Para ver a lista, não.
+
+### Qual versão escolher
+
+- **Tamanho:** prefira notas 4 e 5. Entre elas, versões maiores costumam responder melhor.
+- **`latest`:** é a versão que o Ollama escolhe quando você não indica outra. Costuma ser igual a uma das outras da lista.
+- **Para agentes de código:** procure modelos com o recurso **ferramentas** e contexto de 64K ou mais. O contexto da tabela é o máximo do modelo; o Ollama pode usar menos.
+
+### Encontrar um modelo
+
+- **Busca:** procura no nome, na descrição e nos recursos, com ou sem acentos: `raciocinio` encontra os modelos com raciocínio. A descrição, em inglês, aparece ao passar o mouse no nome.
+- **Ordenar:** clique em **Modelo**, **Nota** ou **Downloads** no topo da tabela.
+- **Favoritos:** clique na estrela. **Só favoritos** filtra a lista, e a escolha fica salva.
+- **Lista:** é atualizada uma vez por dia. A seta circular atualiza na hora. Sem internet, aparece a última lista salva, mas as versões não abrem.
+
+| Coluna | O que mostra |
+|---|---|
+| **Nota** | Se o modelo cabe no seu computador, de 0 a 5 |
+| **Instalado** | "Sim" quando você já tem alguma versão dele |
+| **Downloads** | Quantas vezes foi baixado no mundo todo |
+| **Parâmetros** | Os tamanhos disponíveis: `8b` são 8 bilhões de parâmetros. Mais parâmetros ocupam mais memória |
+| **Recursos** | O que ele sabe fazer além de texto: usar ferramentas, raciocinar, ver imagens |
+
+### A nota de 0 a 5
+
+Diz se o modelo cabe na memória do seu computador. Quanto mais ele cabe na placa de vídeo, mais rápido responde.
+
+| Nota | O que significa | Critério |
+|---|---|---|
+| **5** | Folgado: sobra espaço para conversas longas | Usa até 60% da memória disponível da GPU |
+| **4** | Cabe inteiro na GPU | Usa até 100% dela |
+| **3** | A maior parte fica na GPU e o resto na memória comum | Ao menos 60% do modelo cabe na GPU |
+| **2** | Lento: a maior parte fica na memória comum | Menos de 60% cabe na GPU |
+| **1** | No limite: pode travar outros programas | Usa mais de 85% da GPU e da memória somadas |
+| **0** | Não roda | Não cabe nem somando as duas |
+
+- **Na tabela**, a nota é a do melhor tamanho do modelo: "5 · até 8b" quer dizer que as versões de até 8b têm nota 5. É uma estimativa pelo número de parâmetros.
+- **Nas versões**, cada uma tem a própria nota, calculada pelo tamanho real.
+- **"—"** aparece quando o site não informa os parâmetros. Clique no modelo para ver a nota das versões.
+
+A conta soma 20% ao tamanho do arquivo, para a conversa, e reserva 10% da GPU e 20% da memória para o sistema. Um contexto muito grande pode precisar de mais. A nota não mede a qualidade das respostas nem a velocidade exata. Sem uma GPU compatível, a nota máxima é 2.
+
+### O que não dá para instalar por aqui
+
+**Modelos só de nuvem** aparecem na tabela com o recurso **nuvem**, mas não têm versão para o seu computador. Ao abrir um deles, a janela avisa.
+
+**Modelos da comunidade** não aparecem, porque a tabela só tem a biblioteca oficial. Os da comunidade, com nome no formato `autor/modelo`, continuam sendo instalados pelo terminal. Eles aparecem normalmente em **Modelos instalados**.
+
 ## Apagar modelos que você não usa
 
 1. Clique em **Modelos instalados**. A lista vai do maior para o menor.
 
-   <img src="docs/imagens/modelos-instalados.png" width="380" alt="Lista de modelos instalados, cada um com uma lixeira">
+   <img src="_docs/imagens/modelos-instalados.png" width="380" alt="Lista de modelos instalados, cada um com uma lixeira">
 
 2. Clique na lixeira do modelo e confirme em **Apagar**.
 
-   <img src="docs/imagens/apagar-modelo.png" width="380" alt="Confirmação antes de apagar um modelo">
+   <img src="_docs/imagens/apagar-modelo.png" width="380" alt="Confirmação antes de apagar um modelo">
 
 **Apagar não tem volta:** para usar o modelo de novo, será preciso baixá-lo ou criá-lo outra vez.
 
@@ -50,13 +130,13 @@ Clique em **Liberar** para tirá-lo da memória agora. O Ollama continua ligado,
 
 ## Abrir um agente de código
 
-O aplicativo abre o opencode, o Claude Code ou o Codex no terminal, já configurado. Só aparecem os que estão instalados.
+O aplicativo abre o opencode, o Claude Code ou o Codex no terminal, já configurado. Só aparecem os que estão instalados. Ele usa o primeiro terminal que encontrar entre Tilix, Ghostty e Ptyxis.
 
 1. Clique em **Abrir agente**.
-2. Escolha o agente e as opções. O texto acima do botão diz se a conversa fica no seu computador ou vai para a nuvem.
+2. Escolha o agente, as opções e a pasta do projeto. O texto acima do botão diz se a conversa fica no seu computador ou vai para a nuvem.
 3. Clique em **Abrir**.
 
-<img src="docs/imagens/agente-local.png" width="420" alt="Abrir o opencode com um modelo do Ollama">
+<img src="_docs/imagens/agente-local.png" width="420" alt="Abrir o opencode com um modelo do Ollama">
 
 ### Modelos: do Ollama ou da conta
 
@@ -65,7 +145,7 @@ O aplicativo abre o opencode, o Claude Code ou o Codex no terminal, já configur
 
 O opencode abre só com modelos do Ollama. Para usar outros provedores, abra-o direto no terminal.
 
-<img src="docs/imagens/agente-conta.png" width="420" alt="Abrir o Claude Code com um modelo da conta">
+<img src="_docs/imagens/agente-conta.png" width="420" alt="Abrir o Claude Code com um modelo da conta">
 
 **Contexto pequeno:** agentes precisam de espaço para ler o projeto. Se o modelo local tiver menos de 64 mil tokens de contexto, a janela avisa. Ele abre mesmo assim, mas pode esquecer partes da conversa.
 
@@ -93,19 +173,27 @@ Na dúvida, use **Perguntar antes** ou, no Codex, **Gravar na pasta**.
 
 ### Conversa
 
-Comece uma conversa nova ou continue a última. No Claude Code e no Codex, também dá para escolher em uma lista.
+Comece uma conversa nova ou continue a última. No Claude Code e no Codex, também dá para escolher em uma lista, que aparece no terminal.
+
+No opencode, uma conversa continuada mantém o modelo que ela já usava, mesmo que você escolha outro.
 
 ### Repetir a última abertura
 
-As escolhas de cada agente ficam salvas. Para repetir a última sem abrir a janela, clique com o botão direito no ícone do aplicativo e escolha **Abrir o último agente**.
+As escolhas de cada agente ficam salvas. Para repetir a última sem abrir a janela, clique com o botão direito no ícone do aplicativo e escolha **Abrir o último agente**. Se algo impedir, como uma pasta apagada, a janela principal se abre.
 
 ## Ver os logs
 
 Clique em **Ver logs** para ler até 200 linhas recentes. A seta circular atualiza a lista.
 
-<img src="docs/imagens/logs.png" width="640" alt="Janela com os logs do Ollama">
+<img src="_docs/imagens/logs.png" width="640" alt="Janela com os logs do Ollama">
 
 As consultas que o próprio aplicativo faz ao Ollama (`/api/ps`) não aparecem nessa janela.
+
+## Onde ficam os seus dados
+
+Favoritos, filtro da tabela e as últimas escolhas de cada agente ficam só no seu computador, em `~/.local/share/tropeiro/tropeiro.db`. Para começar do zero, feche o Tropeiro e apague esse arquivo. Os modelos instalados não são afetados.
+
+O Tropeiro acessa a internet só para ler a lista de modelos em `ollama.com`. Quem baixa os modelos é o Ollama.
 
 ## Problemas comuns
 
@@ -114,5 +202,11 @@ As consultas que o próprio aplicativo faz ao Ollama (`/api/ps`) não aparecem n
 | O estado é **Falhou** | Abra **Ver logs** para ver o motivo e clique em **Iniciar** |
 | **Modelos instalados** está apagado | O Ollama está parado: clique em **Iniciar** |
 | "Aguardando a resposta do Ollama…" não some | Clique em **Reiniciar** |
+| O botão **Instalar** está apagado | O Ollama está parado, ou essa versão já está instalada |
+| "A página da biblioteca mudou de formato" | O site do Ollama mudou, e o aplicativo precisa ser atualizado. Instale pelo terminal: `ollama pull nome` |
+| O download falhou | A mensagem na janela principal diz o motivo. Instale de novo para continuar de onde parou |
+| Um modelo com nota 5 está lento | Veja em **Modelos na memória** quanto dele está na GPU. Outros programas ou modelos podem estar ocupando a placa |
 | O bloco **GPU** não aparece | Só funciona com placas AMD que usam o driver `amdgpu` |
 | Um agente não aparece na lista | Confira se ele está instalado: rode o nome dele (`opencode`, `claude` ou `codex`) no terminal |
+| "Nenhum terminal encontrado" | Instale o Tilix, o Ghostty ou o Ptyxis |
+| "A pasta não existe mais" | Escolha outra pasta em **Abrir agente** |
