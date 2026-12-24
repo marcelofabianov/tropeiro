@@ -7,7 +7,9 @@ subject=${message%%$'\n'*}
 types='feat|fix|refactor|test|docs|chore|perf|build|ci|style|revert'
 authorship='^co-authored-by:|generated (with|by)|gerado (por|com) (ia|claude|codex)|🤖'
 
-if [[ ! "$subject" =~ ^($types)(\([a-z0-9-]+\))?!?:\ .+ ]]; then
+merging() { git rev-parse --quiet --verify MERGE_HEAD >/dev/null; }
+
+if ! merging && [[ ! "$subject" =~ ^($types)(\([a-z0-9-]+\))?!?:\ .+ ]]; then
   echo "✘ use Conventional Commits, as in \"feat: adiciona perfis\": $subject" >&2
   exit 1
 fi
