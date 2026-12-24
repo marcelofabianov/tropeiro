@@ -4,9 +4,13 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+import gi
+
 import tropeiro.ui  # noqa: F401  chooses the versions of GTK
 
-from gi.repository import GLib, Gtk  # isort: skip
+gi.require_version("Gsk", "4.0")
+
+from gi.repository import GLib, Gsk, Gtk  # noqa: E402  # isort: skip
 
 _TIMEOUT_SECONDS = 8
 _PAUSE_SECONDS = 0.02
@@ -36,7 +40,14 @@ def find_window(kind: type[Gtk.Window]) -> Gtk.Window | None:
 
 def save_screenshot(window: Gtk.Window, file: Path) -> None:
     let_pass(_ANIMATION_SECONDS)
+    # There is nothing to draw while the window still has a new size to apply.
+    drawings: list[Gsk.RenderNode] = []
+    if not wait_until(lambda: (drawing := _draw(window)) and not drawings.append(drawing)):
+        raise TimeoutError(f"nothing to draw for {file.name}")
+    window.get_native().get_renderer().render_texture(drawings[0], None).save_to_png(str(file))
+
+
+def _draw(window: Gtk.Window) -> Gsk.RenderNode | None:
     snapshot = Gtk.Snapshot()
     Gtk.WidgetPaintable.new(window).snapshot(snapshot, window.get_width(), window.get_height())
-    texture = window.get_native().get_renderer().render_texture(snapshot.to_node(), None)
-    texture.save_to_png(str(file))
+    return snapshot.to_node()

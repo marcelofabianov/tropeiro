@@ -11,6 +11,7 @@ from tropeiro.infrastructure.agent_launcher import (
     open_in_terminal,
 )
 from tropeiro.infrastructure.choice_store import ChoiceStore
+from tropeiro.infrastructure.database import open_database
 from tropeiro.infrastructure.ollama_api import DEFAULT_URL
 from tropeiro.ui.application import Application
 
@@ -28,13 +29,13 @@ def main(arguments: list[str]) -> int:
 
 def open_last_agent() -> bool:
     """Without a saved choice, or on failure, the caller opens the window instead."""
-    choice = ChoiceStore().load().last
+    choice = ChoiceStore(open_database()).load().last
     return choice is not None and open_in_terminal(choice) is None
 
 
 def enter_agent() -> int:
     """Runs inside the terminal and only returns on failure."""
-    choice = ChoiceStore().load().last
+    choice = ChoiceStore(open_database()).load().last
     if not choice or choice.agent not in installed_agents():
         print("Escolha o agente no Tropeiro e confira se ele está instalado.", file=sys.stderr)
         return 1

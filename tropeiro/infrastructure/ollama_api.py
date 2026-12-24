@@ -1,22 +1,18 @@
-"""Client of the local Ollama API. Requests run in threads and answer in the main loop."""
+"""Client of the local Ollama API. Requests answer in the main loop."""
 
 import json
 import re
-import threading
 import urllib.request
 from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 
-from gi.repository import GLib
-
 from tropeiro.domain.model import InstalledModel, LoadedModel, ModelDetails
+from tropeiro.infrastructure.background import OnAnswer, answer_later
 
 DEFAULT_URL = "http://127.0.0.1:11434"
 _READ_TIMEOUT_SECONDS = 5
 _WRITE_TIMEOUT_SECONDS = 30
-
-OnAnswer = Callable[[Any, str | None], None]  # (answer, None) or (None, error)
 
 
 class OllamaApi:
@@ -42,14 +38,7 @@ class OllamaApi:
     def _request(
         self, method: str, path: str, body: dict | None, parse: Callable[[dict], Any], on_answer: OnAnswer
     ) -> None:
-        def work() -> None:
-            try:
-                answer, error = parse(self._send(method, path, body)), None
-            except (OSError, ValueError, KeyError, TypeError, AttributeError) as failure:
-                answer, error = None, str(failure) or type(failure).__name__
-            GLib.idle_add(on_answer, answer, error)
-
-        threading.Thread(target=work, daemon=True).start()
+        answer_later(lambda: parse(self._send(method, path, body)), on_answer)
 
     def _send(self, method: str, path: str, body: dict | None) -> dict:
         request = urllib.request.Request(

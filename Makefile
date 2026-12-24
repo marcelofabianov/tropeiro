@@ -35,7 +35,7 @@ test-integration: ## Test the windows with a temporary service and a fake API
 	@scripts/test.sh integration 10
 
 test-e2e: ## Test with the agents installed on this computer
-	@scripts/test.sh e2e 3
+	@scripts/test.sh e2e 4
 
 test: ## Run every test, in parallel
 	@$(MAKE) --no-print-directory -j3 test-unit test-integration test-e2e

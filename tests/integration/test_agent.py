@@ -123,7 +123,7 @@ def test_opens_saves_and_remembers(open_agents, terminal, backend, project):
     folder, command = terminal()
     assert folder == f"--working-directory={project}"
     assert command.endswith("scripts/tropeiro --enter-agent")
-    assert backend.store.load().last == saved_claude(project)
+    assert backend.choices.load().last == saved_claude(project)
 
     agents = open_agents()
     rows = (agents.agents, agents.models, agents.efforts, agents.permissions)
@@ -141,7 +141,7 @@ def test_account_warns_about_the_cloud(open_agents):
 
 
 def test_codex_offers_the_catalog_and_each_agent_keeps_its_choice(open_agents, terminal, backend, project):
-    backend.store.save(saved_claude(project))
+    backend.choices.save(saved_claude(project))
     agents = open_agents()
     choose(agents, agents.agents, Agent.CODEX)
     assert agents.permissions.value is Permission.DEFAULT
@@ -150,7 +150,7 @@ def test_codex_offers_the_catalog_and_each_agent_keeps_its_choice(open_agents, t
     assert agents.efforts.values == [None, "low", "ultra"]
     agents.open_button.emit("clicked")
     terminal()
-    saved = backend.store.load()
+    saved = backend.choices.load()
     assert saved.last_agent is Agent.CODEX
     assert saved.by_agent[Agent.CLAUDE] == saved_claude(project)
 
@@ -183,27 +183,27 @@ def test_missing_folder_or_agent_is_reported(terminal, monkeypatch):
     assert agent_launcher.open_in_terminal(choice) is LaunchFailure.AGENT_MISSING
 
 
-def run_entry_point(flag, config):
+def run_entry_point(flag, data):
     return subprocess.run(
         [sys.executable, "-B", ENTRY_POINT, flag],
         capture_output=True,
         text=True,
-        env={**os.environ, "XDG_CONFIG_HOME": str(config), "CLAUDE_CODE_USE_VERTEX": "1"},
+        env={**os.environ, "XDG_DATA_HOME": str(data), "CLAUDE_CODE_USE_VERTEX": "1"},
         timeout=15,
         check=False,
     )
 
 
 def test_entry_point_becomes_the_agent(terminal, backend, project, tmp_path):
-    backend.store.save(saved_claude(project))
-    result = run_entry_point("--enter-agent", tmp_path / "config")
+    backend.choices.save(saved_claude(project))
+    result = run_entry_point("--enter-agent", tmp_path / "data")
     options = f"--model {THINKER} --effort high --permission-mode plan"
     assert result.stdout.splitlines() == [str(project), options, "http://127.0.0.1:11434", "[]"]
 
 
 def test_entry_point_repeats_the_last_launch(terminal, backend, project, tmp_path):
-    backend.store.save(saved_claude(project))
-    assert run_entry_point("--open-last-agent", tmp_path / "config").returncode == 0
+    backend.choices.save(saved_claude(project))
+    assert run_entry_point("--open-last-agent", tmp_path / "data").returncode == 0
     assert terminal()[0] == f"--working-directory={project}"
 
 
@@ -214,7 +214,7 @@ def test_entering_without_a_choice_explains(terminal, tmp_path):
 
 
 def test_folder_deleted_before_entering_explains(terminal, backend, monkeypatch, capfd):
-    backend.store.save(LaunchChoice(Agent.CLAUDE, Origin.ACCOUNT, "/does/not/exist"))
-    monkeypatch.setattr(command_line, "ChoiceStore", lambda: backend.store)
+    backend.choices.save(LaunchChoice(Agent.CLAUDE, Origin.ACCOUNT, "/does/not/exist"))
+    monkeypatch.setattr(command_line, "open_database", lambda: backend.database)
     assert command_line.main(["--enter-agent"]) == 1
     assert "Não foi possível abrir o agente" in capfd.readouterr().err

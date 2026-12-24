@@ -7,7 +7,7 @@ Janela para GNOME que controla o serviço do Ollama e abre agentes de código (o
 | Pasta | O que tem | Pode importar |
 |---|---|---|
 | `tropeiro/domain/` | Regras: estados, modelos, níveis, permissões e o comando de cada agente | Só a biblioteca padrão |
-| `tropeiro/infrastructure/` | systemd, API do Ollama, GPU, logs, terminal e escolhas salvas | `domain` |
+| `tropeiro/infrastructure/` | systemd, API e biblioteca do Ollama, SQLite, GPU, logs, terminal e escolhas salvas | `domain` |
 | `tropeiro/ui/` | Um arquivo por janela, textos (`labels.py`) e formatos (`formatting.py`) | `domain` e `infrastructure` |
 | `tropeiro/app.py` | Linha de comando | Tudo |
 | `tests/` | `unit`, `integration`, `e2e` e o apoio em `support` | Tudo |
@@ -48,8 +48,8 @@ O que cada um significa aqui está em [`_docs/desenvolvimento/pilares.md`](_docs
 ### Testes
 
 14. **O teste vem antes ou junto do código.** Correção de bug começa pelo teste que o reproduz.
-15. **Grupos:** `unit` (sem processo, rede ou janela), `integration` (janelas, serviço temporário e API falsa) e `e2e` (agentes instalados, sem internet).
-16. **O Ollama real só é lido.** Nenhum teste inicia, para ou apaga algo nele.
+15. **Grupos:** `unit` (sem processo, rede ou janela), `integration` (janelas, serviço temporário e API falsa) e `e2e` (agentes instalados, sem internet, e leitura de `ollama.com`).
+16. **O Ollama real só é lido.** Nenhum teste inicia, para, instala ou apaga algo nele.
 17. **Espere por condição** (`wait_until`), não por tempo. `let_pass` só serve para provar que algo não acontece.
 18. **Cobertura mínima de 80%** no total.
 

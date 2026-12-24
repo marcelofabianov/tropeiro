@@ -13,6 +13,7 @@ Para aprender a usar, veja o **[guia com imagens](GUIA.md)**.
 - **Serviço:** inicia, para e reinicia o Ollama, e define se ele liga junto com o computador.
 - **Memória:** mostra os modelos carregados e libera a memória de um deles sem parar o Ollama.
 - **Disco:** lista os modelos instalados e apaga os que você não usa mais.
+- **Instalar:** mostra a biblioteca do Ollama em uma tabela, com busca, favoritos e uma nota de 0 a 5 para o seu computador, e instala a versão que você escolher.
 - **GPU:** mostra a carga e a memória da placa de vídeo, atualizadas a cada 2 segundos.
 - **Logs:** abre as últimas linhas do log do serviço.
 - **Agentes de código:** abre o [opencode](https://opencode.ai), o [Claude Code](https://code.claude.com) ou o [Codex](https://github.com/openai/codex) no terminal, com o modelo, o esforço, as permissões e a pasta que você escolher. O Claude Code e o Codex usam modelos do Ollama ou da sua conta.
@@ -45,10 +46,12 @@ O aplicativo não abre porta nem roda em segundo plano.
 |---|---|
 | Estado, iniciar, parar e inicialização | `systemctl`, com a senha pedida pelo próprio sistema |
 | Modelos | API local do Ollama, em `127.0.0.1:11434` |
+| Modelos para instalar | Páginas públicas de `ollama.com/library`; o download é feito pelo Ollama |
 | GPU | Arquivos do kernel em `/sys/class/drm` |
+| Memória do computador | `/proc/meminfo` |
 | Logs | `journalctl` |
 
-As escolhas dos agentes ficam em `~/.config/tropeiro/agent.json`. As configurações do opencode, do Claude Code e do Codex não são alteradas.
+Favoritos, escolhas dos agentes e a cópia da lista de modelos ficam em um banco SQLite, em `~/.local/share/tropeiro/tropeiro.db`. O aplicativo só acessa a internet para ler a lista: ao abrir a tabela, no máximo uma vez por dia, ao pedir para atualizar e ao ver as versões de um modelo. As configurações do opencode, do Claude Code e do Codex não são alteradas.
 
 ## Desenvolvimento
 

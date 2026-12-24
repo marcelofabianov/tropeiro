@@ -1,5 +1,6 @@
 """Controls the Ollama service and leads to the other windows."""
 
+import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import partial
@@ -8,15 +9,22 @@ from gi.repository import Adw, GLib, Gtk
 
 from tropeiro.domain.model import LoadedModel
 from tropeiro.domain.service import ServiceState, ServiceStatus
+from tropeiro.infrastructure.catalog_store import CatalogStore
 from tropeiro.infrastructure.choice_store import ChoiceStore
+from tropeiro.infrastructure.database import open_database
 from tropeiro.infrastructure.gpu import Gpu
+from tropeiro.infrastructure.hardware import read_hardware
 from tropeiro.infrastructure.journal import ServiceJournal
+from tropeiro.infrastructure.library_site import LibrarySite
+from tropeiro.infrastructure.model_downloads import ModelDownloads
 from tropeiro.infrastructure.ollama_api import OllamaApi
 from tropeiro.infrastructure.process import CommandResult, OnResult
 from tropeiro.infrastructure.systemd import SystemdService
 from tropeiro.ui.agent_window import AgentWindow
+from tropeiro.ui.downloads_group import DownloadsGroup
 from tropeiro.ui.gpu_group import GpuGroup
 from tropeiro.ui.labels import SERVICE_STATES
+from tropeiro.ui.library_window import LibraryWindow
 from tropeiro.ui.loaded_models_group import LoadedModelsGroup
 from tropeiro.ui.log_window import LogWindow
 from tropeiro.ui.models_window import ModelsWindow
@@ -37,12 +45,19 @@ class Backend:
     journal: ServiceJournal = field(default_factory=ServiceJournal)
     api: OllamaApi = field(default_factory=OllamaApi)
     gpu: Gpu = field(default_factory=Gpu)
-    store: ChoiceStore = field(default_factory=ChoiceStore)
+    site: LibrarySite = field(default_factory=LibrarySite)
+    database: sqlite3.Connection = field(default_factory=open_database)
+
+    def __post_init__(self) -> None:
+        self.hardware = read_hardware(self.gpu)
+        self.choices = ChoiceStore(self.database)
+        self.catalog = CatalogStore(self.database)
+        self.downloads = ModelDownloads(self.api.url)
 
 
 class MainWindow(Adw.ApplicationWindow):
     def __init__(self, app: Adw.Application, backend: Backend) -> None:
-        super().__init__(application=app, title="Tropeiro", default_width=360, default_height=880)
+        super().__init__(application=app, title="Tropeiro", default_width=360, default_height=935)
         self.backend = backend
         self.state = ServiceState.UNKNOWN
         self.busy = False  # an action on the service is in progress
@@ -69,6 +84,8 @@ class MainWindow(Adw.ApplicationWindow):
         self._boot_signal = self.boot_switch.connect("notify::active", self._on_boot_switched)
         self.models_row = link_row("Modelos instalados", self._open_models)
         self.models_row.set_sensitive(False)
+        # Available with Ollama stopped: the library can be browsed anyway.
+        self.library_row = link_row("Instalar modelos", self._open_library)
         self.log_row = link_row("Ver logs", lambda: LogWindow(self, self.backend.journal).present())
         # Always available: with a model of the account, the agent does not need Ollama.
         self.agent_row = link_row("Abrir agente", self._open_agent)
@@ -78,28 +95,51 @@ class MainWindow(Adw.ApplicationWindow):
         self.page.add_css_class("compact")
         self.toasts = Adw.ToastOverlay(child=self.page)
         self.gpu_group = GpuGroup()
+        self.downloads_group = DownloadsGroup(self.backend.downloads)
+        self._finished_signal = self.backend.downloads.connect("finished", self._on_download_finished)
         self.loaded = LoadedModelsGroup(self.backend.api, partial(show_toast, self.toasts), self._read_models)
         buttons = Gtk.Box(spacing=_BUTTON_SPACING, halign=Gtk.Align.CENTER)
         buttons.append(self.toggle_button)
         buttons.append(self.restart_button)
         service_group = Adw.PreferencesGroup(title="Serviço")
-        for row in (self.boot_switch, self.models_row, self.log_row, self.agent_row):
+        for row in (self.boot_switch, self.models_row, self.library_row, self.log_row, self.agent_row):
             service_group.add(row)
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=_GROUP_SPACING)
-        for part in (buttons, service_group, self.gpu_group, self.loaded):
+        for part in (buttons, self.downloads_group, service_group, self.gpu_group, self.loaded):
             content.append(part)
         self.page.set_child(content)
         self.set_content(with_header(self.toasts))
 
     def _on_close(self, _window: Gtk.Window) -> bool:
+        if self.backend.downloads.active:
+            body = "O download para agora. Para continuar de onde parou, instale o mesmo modelo de novo."
+            confirm_destructive(self, "Fechar o Tropeiro?", body, "Fechar", self._close_canceling)
+            return True
         GLib.source_remove(self._timer)
+        self.backend.downloads.disconnect(self._finished_signal)
+        self.downloads_group.stop()
         return False
+
+    def _close_canceling(self) -> None:
+        for model in list(self.backend.downloads.active):
+            self.backend.downloads.cancel(model)
+        self.get_application().quit()
+
+    def _on_download_finished(self, _downloads: ModelDownloads, model: str, error: str) -> None:
+        message = f"Não foi possível instalar {model}: {error}" if error else f"{model} foi instalado."
+        show_toast(self.toasts, message)
+
+    def _open_library(self) -> None:
+        backend = self.backend
+        LibraryWindow(
+            self, backend.api, backend.site, backend.catalog, backend.downloads, backend.hardware
+        ).present()
 
     def _open_models(self) -> None:
         ModelsWindow(self, self.backend.api, lambda: set(self.loaded.names)).present()
 
     def _open_agent(self) -> None:
-        AgentWindow(self, self.backend.api, self.backend.store).present()
+        AgentWindow(self, self.backend.api, self.backend.choices).present()
 
     def _refresh(self) -> bool:
         self.read_status()
@@ -180,13 +220,16 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _confirm_interruption(self, action: Callable[[], None]) -> None:
         """Asks first when the action could cut an answer short."""
-        if self.state is not ServiceState.ACTIVE or self.loaded.models == []:
+        downloading = bool(self.backend.downloads.active)
+        if not downloading and (self.state is not ServiceState.ACTIVE or self.loaded.models == []):
             action()
             return
         body = "Não foi possível saber se há modelos em uso. Uma resposta em andamento seria interrompida."
         if self.loaded.names:
             names = ", ".join(self.loaded.names)
             body = f"Na memória: {names}. Se houver uma resposta em andamento, ela será interrompida."
+        if downloading:
+            body = "Há um modelo sendo instalado, e o download será interrompido."
         verb = "Parar" if action == self.stop else "Reiniciar"
         confirm_destructive(self, f"{verb} o Ollama?", body, verb, action)
 

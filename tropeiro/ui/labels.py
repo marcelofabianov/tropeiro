@@ -2,9 +2,11 @@
 
 from tropeiro.domain import reasoning
 from tropeiro.domain.agent import Agent, Origin, Permission, Session
+from tropeiro.domain.fitness import BestFit, Fitness, Hardware
 from tropeiro.domain.launch import LaunchChoice, has_enough_context
 from tropeiro.domain.service import ServiceState
 from tropeiro.infrastructure.agent_launcher import TERMINALS, LaunchFailure
+from tropeiro.ui.formatting import format_size
 
 _TOKENS_PER_THOUSAND = 1000
 
@@ -33,6 +35,25 @@ EFFORTS = {
     "ultra": "Ultra",
     "persistent": "Persistente",
 }
+
+CAPABILITIES = {
+    "tools": "ferramentas",
+    "thinking": "raciocínio",
+    "vision": "imagens",
+    "embedding": "busca (embedding)",
+    "audio": "áudio",
+    "cloud": "nuvem",
+}
+FITNESS = {
+    Fitness.COMFORTABLE: "folgado",
+    Fitness.GOOD: "cabe na GPU",
+    Fitness.REASONABLE: "maior parte na GPU",
+    Fitness.SLOW: "lento",
+    Fitness.AT_THE_LIMIT: "no limite",
+    Fitness.DOES_NOT_RUN: "não roda",
+}
+_UNKNOWN = "—"
+_INPUTS = {"Text": "Texto", "Image": "Imagem", "Audio": "Áudio", "Video": "Vídeo"}
 
 _DEFAULT_PERMISSION = ("Padrão", "Segue a configuração do próprio programa.")
 _ASK = ("Perguntar antes", "Pede aprovação para editar arquivos e executar comandos.")
@@ -93,6 +114,30 @@ def name_origin(agent: Agent, origin: Origin) -> str:
 
 def name_effort(effort: str | None) -> str:
     return EFFORTS.get(effort, effort)
+
+
+def describe_fitness(fitness: Fitness) -> str:
+    return f"{fitness.value} · {FITNESS[fitness]}"
+
+
+def describe_best_fit(fit: BestFit | None, several_sizes: bool) -> str:
+    if fit is None:
+        return _UNKNOWN
+    if fit.fitness is Fitness.DOES_NOT_RUN:
+        return describe_fitness(fit.fitness)
+    return f"{fit.fitness.value} · {'até ' if several_sizes else ''}{fit.parameter_size}"
+
+
+def explain_fitness(hardware: Hardware | None) -> str:
+    if hardware is None:
+        return "Sem nota: não foi possível ler a memória do computador."
+    gpu = f"GPU de {format_size(hardware.vram_bytes)}" if hardware.vram_bytes else "sem GPU compatível"
+    grades = ", ".join(f"{fitness.value} {name}" for fitness, name in FITNESS.items())
+    return f"Nota estimada para {gpu} e {format_size(hardware.ram_bytes)} de memória: {grades}."
+
+
+def translate_inputs(inputs: str) -> str:
+    return ", ".join(_INPUTS.get(item, item) for item in inputs.split(", "))
 
 
 def describe_destination(agent: Agent, origin: Origin, context_tokens: int | None) -> str:
