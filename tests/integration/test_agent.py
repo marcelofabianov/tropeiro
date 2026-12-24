@@ -1,12 +1,12 @@
 """Agent window and entry point, with fake programs that write down how they were called."""
 
-import json
 import os
 import subprocess
 import sys
 
 import pytest
 
+from tests.support.agents import choose, ready
 from tests.support.fake_ollama import MARKUP, PLAIN, THINKER
 from tests.support.gtk import find_window, wait_until
 from tropeiro import app as command_line
@@ -18,68 +18,6 @@ from tropeiro.infrastructure.ollama_api import OllamaApi
 from tropeiro.ui.agent_window import AgentWindow
 
 pytestmark = pytest.mark.integration
-
-LEVELS = [{"effort": "low"}, {"effort": "ultra"}]
-SHOWN = {"slug": "gpt-a", "display_name": "GPT-A", "visibility": "list"}
-CATALOG = {"models": [{**SHOWN, "supported_reasoning_levels": LEVELS}, {"slug": "b", "visibility": "hide"}]}
-
-
-@pytest.fixture
-def project(tmp_path):
-    folder = tmp_path / "my project 'x'"
-    folder.mkdir()
-    return folder
-
-
-@pytest.fixture
-def terminal(tmp_path, monkeypatch):
-    """Puts the fake programs before the real ones and returns what the terminal received."""
-    programs, record = tmp_path / "bin", tmp_path / "terminal.txt"
-    programs.mkdir()
-    (tmp_path / "catalog.json").write_text(json.dumps(CATALOG))
-    write = f"#!/bin/sh\nprintf '%s\\n' \"$@\" > '{record}.tmp'; mv '{record}.tmp' '{record}'\n"
-    (programs / "tilix").write_text(write)
-    for agent in Agent:
-        (programs / agent).write_text(
-            f"#!/bin/sh\n[ \"$1\" = debug ] && exec cat '{tmp_path}/catalog.json'\n"
-            'pwd; printf \'%s\\n\' "$*" "$ANTHROPIC_BASE_URL" "[$CLAUDE_CODE_USE_VERTEX]"\n'
-        )
-    for program in programs.iterdir():
-        program.chmod(0o755)
-    monkeypatch.setenv("PATH", f"{programs}:{os.environ['PATH']}")
-
-    def read():
-        assert wait_until(record.exists)
-        lines = record.read_text().splitlines()
-        record.unlink()
-        return lines
-
-    return read
-
-
-@pytest.fixture
-def open_agents(window, terminal):
-    opened = []
-
-    def open_window():
-        assert wait_until(lambda: find_window(AgentWindow) is None)
-        window.agent_row.emit("activated")
-        opened.append(find_window(AgentWindow))
-        assert ready(opened[-1])
-        return opened[-1]
-
-    yield open_window
-    for agents in opened:
-        agents.close()
-
-
-def ready(agents):
-    return wait_until(agents.open_button.get_sensitive)
-
-
-def choose(agents, row, value):
-    row.set_selected(row.values.index(value))
-    assert ready(agents)
 
 
 def saved_claude(project):

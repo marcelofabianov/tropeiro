@@ -1,6 +1,7 @@
 """Chooses a coding agent and how to open it in the terminal."""
 
 import sqlite3
+from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
@@ -14,19 +15,31 @@ from tropeiro.infrastructure.agent_launcher import installed_agents, open_in_ter
 from tropeiro.infrastructure.choice_store import ChoiceStore
 from tropeiro.infrastructure.codex_catalog import list_codex_models
 from tropeiro.infrastructure.ollama_api import OllamaApi
+from tropeiro.infrastructure.profile_store import ProfileStore
 from tropeiro.ui import labels
+from tropeiro.ui.profile_dialog import ProfileDialog
 from tropeiro.ui.widgets import ChoiceRow, close_on_escape, show_toast, with_header
 
 _SPACING = 18
+_BUTTON_SPACING = 12
 
 
 class AgentWindow(Adw.Window):
-    def __init__(self, parent: Gtk.Window, api: OllamaApi, store: ChoiceStore) -> None:
+    def __init__(
+        self,
+        parent: Gtk.Window,
+        api: OllamaApi,
+        store: ChoiceStore,
+        profiles: ProfileStore,
+        on_profile_saved: Callable[[], None],
+    ) -> None:
         super().__init__(
             title="Abrir agente", transient_for=parent, modal=True, default_width=580, default_height=640
         )
         self._api = api
         self._store = store
+        self._profiles = profiles
+        self._on_profile_saved = on_profile_saved
         self._saved = store.load()
         self._context_tokens: int | None = None
         self._account_efforts: dict[str | None, Efforts] = {}
@@ -47,7 +60,10 @@ class AgentWindow(Adw.Window):
         self.directory_row.add_suffix(Gtk.Image(icon_name="folder-open-symbolic"))
         self.directory_row.connect("activated", self._pick_directory)
         self.destination = Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER)
-        self.open_button = Gtk.Button(label="Abrir", halign=Gtk.Align.CENTER, sensitive=False)
+        self.save_button = Gtk.Button(label="Salvar como perfil", sensitive=False)
+        self.save_button.add_css_class("pill")
+        self.save_button.connect("clicked", self._ask_profile_name)
+        self.open_button = Gtk.Button(label="Abrir", sensitive=False)
         self.open_button.add_css_class("pill")
         self.open_button.add_css_class("suggested-action")
         self.open_button.connect("clicked", self._open)
@@ -59,7 +75,10 @@ class AgentWindow(Adw.Window):
             choices.add(row)
         footer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=_SPACING)
         footer.append(self.destination)
-        footer.append(self.open_button)
+        buttons = Gtk.Box(spacing=_BUTTON_SPACING, halign=Gtk.Align.CENTER)
+        buttons.append(self.save_button)
+        buttons.append(self.open_button)
+        footer.append(buttons)
         footer_group = Adw.PreferencesGroup()
         footer_group.add(footer)
         page = Adw.PreferencesPage()
@@ -114,7 +133,7 @@ class AgentWindow(Adw.Window):
         """Blocks opening until the answer arrives and returns the number that identifies it."""
         self._query += 1
         self._context_tokens = None
-        self.open_button.set_sensitive(False)
+        self._allow_opening(False)
         self.efforts.set_sensitive(False)
         self.destination.set_text("")
         return self._query
@@ -167,7 +186,11 @@ class AgentWindow(Adw.Window):
         self.destination.set_text(
             labels.describe_destination(self.agents.value, self.origins.value, self._context_tokens)
         )
-        self.open_button.set_sensitive(True)
+        self._allow_opening(True)
+
+    def _allow_opening(self, allowed: bool) -> None:
+        self.open_button.set_sensitive(allowed)
+        self.save_button.set_sensitive(allowed)
 
     def _pick_directory(self, _row: Adw.ActionRow) -> None:
         folder = Gio.File.new_for_path(self.directory)
@@ -184,8 +207,21 @@ class AgentWindow(Adw.Window):
             self.directory = directory
             self.directory_row.set_subtitle(directory)
 
-    def _open(self, _button: Gtk.Button) -> None:
-        choice = LaunchChoice(
+    def _ask_profile_name(self, _button: Gtk.Button) -> None:
+        existing = [profile.name for profile in self._profiles.load()]
+        ProfileDialog(Path(self.directory).name, existing, self._save_profile).present(self)
+
+    def _save_profile(self, name: str) -> None:
+        try:
+            self._profiles.save(name, self._read_choice())
+        except sqlite3.Error as error:
+            show_toast(self.toasts, f"Não foi possível salvar o perfil: {error}")
+            return
+        show_toast(self.toasts, f"O perfil {name} foi salvo.")
+        self._on_profile_saved()
+
+    def _read_choice(self) -> LaunchChoice:
+        return LaunchChoice(
             agent=self.agents.value,
             origin=self.origins.value,
             directory=self.directory,
@@ -195,6 +231,9 @@ class AgentWindow(Adw.Window):
             session=self.sessions.value,
             context_tokens=self._context_tokens,
         )
+
+    def _open(self, _button: Gtk.Button) -> None:
+        choice = self._read_choice()
         try:
             self._store.save(choice)
         except sqlite3.Error as error:

@@ -1,5 +1,6 @@
 """SQLite in a temporary folder."""
 
+import sqlite3
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -9,7 +10,8 @@ from tropeiro.domain.catalog import CatalogModel
 from tropeiro.domain.launch import LaunchChoice
 from tropeiro.infrastructure.catalog_store import CatalogStore
 from tropeiro.infrastructure.choice_store import ChoiceStore
-from tropeiro.infrastructure.database import open_database
+from tropeiro.infrastructure.database import _MIGRATIONS, open_database
+from tropeiro.infrastructure.profile_store import ProfileStore
 
 pytestmark = pytest.mark.integration
 
@@ -59,6 +61,33 @@ def test_keeps_favorites_filter_and_library(file):
     assert reopened.load_models() == models
     assert not reopened.is_outdated(NOW + timedelta(hours=23))
     assert reopened.is_outdated(NOW + timedelta(hours=25))
+
+
+def test_profiles_are_replaced_by_name_and_ids_are_not_reused(file):
+    codex = LaunchChoice(Agent.CODEX, Origin.ACCOUNT, "/b")
+    claude = LaunchChoice(
+        Agent.CLAUDE, Origin.OLLAMA, "/a", "q:1", "high", Permission.PLAN, Session.PICK, 65536
+    )
+    store = ProfileStore(open_database(file))
+    store.save("zoo", codex)
+    store.save("Água", codex)
+    store.save("água ", claude)
+    water, zoo = sorted(ProfileStore(open_database(file)).load(), key=lambda profile: -profile.id)
+    assert (water.name, water.choice, zoo.name, zoo.choice) == ("água", claude, "zoo", codex)
+    store.delete(water.id)
+    store.save("new", codex)
+    assert store.find(water.id) is None
+    assert [profile.name for profile in store.load()] == ["new", "zoo"]
+
+
+def test_a_file_of_the_first_version_keeps_its_data(file):
+    file.parent.mkdir()
+    old = sqlite3.connect(file)
+    old.executescript(f"{_MIGRATIONS[0]} PRAGMA user_version = 1; INSERT INTO favorite VALUES ('a');")
+    old.close()
+    database = open_database(file)
+    assert CatalogStore(database).favorites == {"a"}
+    assert ProfileStore(database).load() == []
 
 
 def test_damaged_file_is_set_aside(file):
