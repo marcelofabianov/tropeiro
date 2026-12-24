@@ -3,12 +3,13 @@
 from gi.repository import Adw, Gio, Gtk
 
 from tropeiro.domain.catalog import CatalogModel, ModelVariant
+from tropeiro.domain.fitness import Fitness, Hardware, rate_file
 from tropeiro.domain.model import InstalledModel
 from tropeiro.infrastructure.library_site import LibrarySite
 from tropeiro.infrastructure.model_downloads import ModelDownloads
 from tropeiro.infrastructure.ollama_api import OllamaApi
 from tropeiro.ui.formatting import format_size
-from tropeiro.ui.labels import translate_inputs
+from tropeiro.ui.labels import describe_fitness, explain_fitness, translate_inputs
 from tropeiro.ui.tables import TableRow, text_column, widget_column
 from tropeiro.ui.widgets import close_on_escape, with_header
 
@@ -23,12 +24,14 @@ class VariantsWindow(Adw.Window):
         api: OllamaApi,
         site: LibrarySite,
         downloads: ModelDownloads,
+        hardware: Hardware | None,
     ) -> None:
         super().__init__(
-            title=model.name, transient_for=parent, modal=True, default_width=760, default_height=560
+            title=model.name, transient_for=parent, modal=True, default_width=860, default_height=560
         )
         self._api = api
         self._downloads = downloads
+        self._hardware = hardware
         self.installed: set[str] | None = None  # None: Ollama has not answered
         self.buttons: dict[str, Gtk.Button] = {}
         self._create_table()
@@ -49,12 +52,23 @@ class VariantsWindow(Adw.Window):
         for column in (
             text_column("Versão", lambda v: v.name, lambda v: v.name, lambda v: v.name),
             text_column("Tamanho", lambda v: format_size(v.size_bytes), lambda v: v.size_bytes),
+            *self._create_grade_column(),
             text_column("Contexto", lambda variant: variant.context),
             text_column("Entrada", lambda variant: translate_inputs(variant.inputs)),
             widget_column("Instalar", Gtk.Button, self._create_button, self._bind_button),
         ):
             table.append_column(column)
         self.table = table
+
+    def _create_grade_column(self) -> list[Gtk.ColumnViewColumn]:
+        hardware = self._hardware
+        if not hardware:
+            return []
+
+        def rate(variant: ModelVariant) -> Fitness:
+            return rate_file(variant.size_bytes, hardware)
+
+        return [text_column("Nota", lambda variant: describe_fitness(rate(variant)), rate)]
 
     def _build(self, model: CatalogModel) -> None:
         self.status = Gtk.Label(label="Carregando as versões…", xalign=0, wrap=True)
@@ -66,6 +80,9 @@ class VariantsWindow(Adw.Window):
             content.set_property(f"margin-{margin}", _MARGIN)
         content.append(Gtk.Label(label=model.description, xalign=0, wrap=True))
         content.append(self.status)
+        grades = Gtk.Label(label=explain_fitness(self._hardware), xalign=0, wrap=True)
+        grades.add_css_class("dim-label")
+        content.append(grades)
         content.append(frame)
         self.set_content(with_header(content))
         close_on_escape(self)

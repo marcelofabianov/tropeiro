@@ -47,9 +47,30 @@ Clique em **Liberar** para tirá-lo da memória agora. O Ollama continua ligado,
 O download continua se você fechar essas janelas, e o progresso aparece também na janela principal. O **X** cancela. Para continuar de onde parou, instale o mesmo modelo de novo.
 
 - **Busca:** procura no nome, na descrição e nos recursos. A descrição, em inglês, aparece ao passar o mouse no nome.
-- **Ordenar:** clique em **Modelo** ou **Downloads** no topo da tabela.
+- **Ordenar:** clique em **Modelo**, **Nota** ou **Downloads** no topo da tabela.
 - **Favoritos:** clique na estrela. **Só favoritos** filtra a lista, e a escolha fica salva.
 - **Lista:** é atualizada uma vez por dia. A seta circular atualiza na hora. Sem internet, aparece a última lista salva.
+
+### A nota de 0 a 5
+
+Diz se o modelo cabe na memória do seu computador. Quanto mais ele cabe na placa de vídeo, mais rápido responde.
+
+| Nota | O que significa | Critério |
+|---|---|---|
+| **5** | Folgado: sobra espaço para conversas longas | Usa até 60% da memória disponível da GPU |
+| **4** | Cabe inteiro na GPU | Usa até 100% dela |
+| **3** | A maior parte fica na GPU e o resto na memória comum | Ao menos 60% do modelo cabe na GPU |
+| **2** | Lento: a maior parte fica na memória comum | Menos de 60% cabe na GPU |
+| **1** | No limite: pode travar outros programas | Usa mais de 85% da GPU e da memória somadas |
+| **0** | Não roda | Não cabe nem somando as duas |
+
+- **Na tabela**, a nota é a do melhor tamanho do modelo: "5 · até 8b" quer dizer que as versões de até 8b têm nota 5. É uma estimativa pelo número de parâmetros.
+- **Nas versões**, cada uma tem a própria nota, calculada pelo tamanho real.
+- **"—"** aparece quando o site não informa os parâmetros. Clique no modelo para ver a nota das versões.
+
+A conta soma 20% ao tamanho do arquivo, para a conversa, e reserva 10% da GPU e 20% da memória para o sistema. Um contexto muito grande pode precisar de mais. A nota não mede a qualidade das respostas nem a velocidade exata. Sem uma GPU compatível, a nota máxima é 2.
+
+### O que não aparece
 
 A tabela só tem os modelos da biblioteca oficial. Os da comunidade, com nome no formato `autor/modelo`, continuam sendo instalados pelo terminal. Eles aparecem normalmente em **Modelos instalados**.
 

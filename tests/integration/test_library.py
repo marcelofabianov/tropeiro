@@ -4,6 +4,7 @@ import pytest
 
 from tests.support.fake_ollama import THINKER
 from tests.support.gtk import find_window, wait_until
+from tropeiro.domain.fitness import Hardware
 from tropeiro.infrastructure.library_site import LibrarySite
 from tropeiro.ui.library_window import LibraryWindow
 from tropeiro.ui.variants_window import VariantsWindow
@@ -19,7 +20,8 @@ def names(library):
 
 
 @pytest.fixture
-def open_library(window):
+def open_library(window, backend):
+    backend.hardware = Hardware(ram_bytes=32_000_000_000, vram_bytes=12_000_000_000)
     opened = []
 
     def open_window():
@@ -63,9 +65,26 @@ def test_search_and_installed(library):
 
 
 def test_sorts_by_downloads(library):
-    column = library.table.get_columns().get_item(3)
+    column = library.table.get_columns().get_item(4)
     library.table.sort_by_column(column, 1)
     assert names(library) == ["mimo-code", "sky", "tiny"]
+
+
+def test_sorts_by_grade(library):
+    assert [library._describe_grade(row.value) for row in library.items] == ["5 · até 1b", "4 · e4b", "—"]
+    library.table.sort_by_column(library.table.get_columns().get_item(2), 1)
+    assert names(library) == NAMES
+
+
+def test_without_memory_information_there_is_no_grade(open_library, backend):
+    backend.hardware = None
+    library = open_library()
+    assert wait_until(lambda: names(library) == NAMES)
+    assert {library._describe_grade(row.value) for row in library.items} == {"—"}
+    library.open_variants(NAMES.index("tiny"))
+    window = find_window(VariantsWindow)
+    assert "Nota" not in [column.get_title() for column in window.table.get_columns()]
+    window.close()
 
 
 def test_favorites_are_remembered(library, open_library, backend):

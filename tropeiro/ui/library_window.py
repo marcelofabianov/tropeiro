@@ -5,6 +5,7 @@ from datetime import datetime
 from gi.repository import Adw, Gio, Gtk
 
 from tropeiro.domain.catalog import CatalogModel
+from tropeiro.domain.fitness import BestFit, Hardware, find_best_fit
 from tropeiro.domain.model import InstalledModel
 from tropeiro.infrastructure.catalog_store import CatalogStore
 from tropeiro.infrastructure.library_site import LibrarySite
@@ -12,12 +13,13 @@ from tropeiro.infrastructure.model_downloads import ModelDownloads
 from tropeiro.infrastructure.ollama_api import OllamaApi
 from tropeiro.ui.downloads_group import DownloadsGroup
 from tropeiro.ui.formatting import format_count
-from tropeiro.ui.labels import CAPABILITIES
+from tropeiro.ui.labels import CAPABILITIES, describe_best_fit, explain_fitness
 from tropeiro.ui.tables import TableRow, text_column, widget_column
 from tropeiro.ui.variants_window import VariantsWindow
 from tropeiro.ui.widgets import close_on_escape, show_toast, with_header
 
 _MARGIN = 12
+_WITHOUT_GRADE = -1
 _FAVORITE_ICONS = {True: "starred-symbolic", False: "non-starred-symbolic"}
 
 
@@ -29,14 +31,16 @@ class LibraryWindow(Adw.Window):
         site: LibrarySite,
         store: CatalogStore,
         downloads: ModelDownloads,
+        hardware: Hardware | None,
     ) -> None:
         super().__init__(
-            title="Instalar modelos", transient_for=parent, default_width=1060, default_height=700
+            title="Instalar modelos", transient_for=parent, default_width=1140, default_height=700
         )
         self._api = api
         self._site = site
         self._store = store
         self._downloads = downloads
+        self._hardware = hardware
         self.favorites = store.favorites
         self.installed: set[str] = set()
         self._create_filters()
@@ -70,6 +74,7 @@ class LibraryWindow(Adw.Window):
             text_column(
                 "Modelo", lambda model: model.name, lambda model: model.name, lambda model: model.description
             ),
+            text_column("Nota", self._describe_grade, self._sort_grade),
             text_column("Instalado", lambda model: "Sim" if model.name in self.installed else ""),
             text_column("Downloads", lambda model: format_count(model.downloads), lambda m: m.downloads),
             text_column("Parâmetros", lambda model: ", ".join(model.parameter_sizes)),
@@ -83,13 +88,15 @@ class LibraryWindow(Adw.Window):
         filters.append(self.favorites_button)
         self.status = Gtk.Label(xalign=0, wrap=True)
         self.status.add_css_class("dim-label")
+        grades = Gtk.Label(label=explain_fitness(self._hardware), xalign=0, wrap=True)
+        grades.add_css_class("dim-label")
         frame = Gtk.ScrolledWindow(child=self.table)
         frame.add_css_class("card")
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=_MARGIN)
         for margin in ("top", "bottom", "start", "end"):
             content.set_property(f"margin-{margin}", _MARGIN)
         self.downloads_group = DownloadsGroup(self._downloads)
-        for part in (filters, self.status, frame, self.downloads_group):
+        for part in (filters, self.status, grades, frame, self.downloads_group):
             content.append(part)
         self.toasts = Adw.ToastOverlay(child=content)
         header = Adw.HeaderBar()
@@ -101,6 +108,16 @@ class LibraryWindow(Adw.Window):
         self._downloads.disconnect(self._finished_signal)
         self.downloads_group.stop()
         return False
+
+    def _grade(self, model: CatalogModel) -> BestFit | None:
+        return find_best_fit(model.parameter_sizes, self._hardware) if self._hardware else None
+
+    def _describe_grade(self, model: CatalogModel) -> str:
+        return describe_best_fit(self._grade(model), len(model.parameter_sizes) > 1)
+
+    def _sort_grade(self, model: CatalogModel) -> int:
+        fit = self._grade(model)
+        return fit.fitness if fit else _WITHOUT_GRADE
 
     @staticmethod
     def _describe_capabilities(model: CatalogModel) -> str:
@@ -174,4 +191,4 @@ class LibraryWindow(Adw.Window):
 
     def open_variants(self, position: int) -> None:
         model = self.rows.get_item(position).value
-        VariantsWindow(self, model, self._api, self._site, self._downloads).present()
+        VariantsWindow(self, model, self._api, self._site, self._downloads, self._hardware).present()

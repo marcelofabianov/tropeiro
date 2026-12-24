@@ -13,6 +13,7 @@ from tropeiro.infrastructure.catalog_store import CatalogStore
 from tropeiro.infrastructure.choice_store import ChoiceStore
 from tropeiro.infrastructure.database import open_database
 from tropeiro.infrastructure.gpu import Gpu
+from tropeiro.infrastructure.hardware import read_hardware
 from tropeiro.infrastructure.journal import ServiceJournal
 from tropeiro.infrastructure.library_site import LibrarySite
 from tropeiro.infrastructure.model_downloads import ModelDownloads
@@ -48,6 +49,7 @@ class Backend:
     database: sqlite3.Connection = field(default_factory=open_database)
 
     def __post_init__(self) -> None:
+        self.hardware = read_hardware(self.gpu)
         self.choices = ChoiceStore(self.database)
         self.catalog = CatalogStore(self.database)
         self.downloads = ModelDownloads(self.api.url)
@@ -129,7 +131,9 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _open_library(self) -> None:
         backend = self.backend
-        LibraryWindow(self, backend.api, backend.site, backend.catalog, backend.downloads).present()
+        LibraryWindow(
+            self, backend.api, backend.site, backend.catalog, backend.downloads, backend.hardware
+        ).present()
 
     def _open_models(self) -> None:
         ModelsWindow(self, self.backend.api, lambda: set(self.loaded.names)).present()

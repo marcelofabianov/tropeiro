@@ -16,6 +16,7 @@ Antes da 1.0.0, o que seria uma versão maior sobe a menor. Cada mudança entra 
 - **Modelos na memória:** mostra quanto cada um ocupa e quando sai, e libera a memória sem parar o Ollama.
 - **Modelos instalados:** lista os modelos do disco e apaga os que não estão em uso.
 - **Instalar modelos:** tabela com a biblioteca do Ollama, com busca, ordenação e favoritos. Instala a versão escolhida, com progresso e cancelamento.
+- **Nota de 0 a 5:** diz se cada modelo e cada versão da tabela cabe na GPU e na memória do computador.
 - **Uso da GPU:** carga e memória da placa AMD, atualizadas a cada 2 segundos.
 - **Logs:** as últimas linhas do log do serviço.
 - **Abrir agente:** abre o opencode, o Claude Code ou o Codex no terminal, com modelo, raciocínio, permissões, conversa e pasta. Avisa quando o conteúdo do projeto vai para a nuvem e quando o contexto do modelo é pequeno.

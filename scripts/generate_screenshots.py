@@ -14,6 +14,7 @@ from tests.support.gtk import find_window, save_screenshot, wait_until  # noqa: 
 from tests.support.user_unit import SYSTEMCTL, UserUnit  # noqa: E402
 from tropeiro.domain.agent import Agent, Origin, Permission  # noqa: E402
 from tropeiro.domain.catalog import CatalogModel, ModelVariant  # noqa: E402
+from tropeiro.domain.fitness import Hardware  # noqa: E402
 from tropeiro.infrastructure.database import open_database  # noqa: E402
 from tropeiro.infrastructure.gpu import Gpu  # noqa: E402
 from tropeiro.infrastructure.journal import ServiceJournal  # noqa: E402
@@ -84,13 +85,15 @@ def example_backend(folder: Path, unit: UserUnit, ollama: FakeOllama) -> Backend
     for name, value in GPU.items():
         (device / name).write_text(str(value))
     (folder / "log.txt").write_text(LOG)
-    return Backend(
+    backend = Backend(
         service=SystemdService(unit.name, SYSTEMCTL),
         journal=ServiceJournal(unit.name, ("sh", "-c", f"cat '{folder}/log.txt'")),
         api=OllamaApi(ollama.url),
         gpu=Gpu(folder / "cards"),
         database=open_database(folder / "tropeiro.db"),
     )
+    backend.hardware = Hardware(ram_bytes=32_000_000_000, vram_bytes=GPU["mem_info_vram_total"])
+    return backend
 
 
 def require(condition: Callable[[], object]) -> None:
@@ -133,13 +136,13 @@ def capture_library(window: MainWindow) -> None:
     window.library_row.emit("activated")
     library = find_window(LibraryWindow)
     require(lambda: library.installed)
-    library.set_default_size(1060, 520)
+    library.set_default_size(1140, 560)
     window.backend.downloads.start("qwen3:4b")
     require(lambda: library.downloads_group.rows["qwen3:4b"].bar.get_fraction())
     save_screenshot(library, IMAGES / "instalar-modelos.png")
     library.open_variants(0)
     variants = find_window(VariantsWindow)
-    variants.set_default_size(760, 360)
+    variants.set_default_size(860, 400)
     require(lambda: variants.installed and variants.buttons)
     save_screenshot(variants, IMAGES / "versoes.png")
     variants.close()

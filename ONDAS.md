@@ -49,6 +49,7 @@ Cada onda é entregue e testada antes de a próxima começar.
 - [x] Versões de cada modelo, com tamanho, contexto e instalação
 - [x] Progresso e cancelamento do download
 - [x] Favoritos
+- [x] Nota de 0 a 5 de cada modelo para o computador
 - [x] Banco SQLite para favoritos, configurações e escolhas dos agentes
 
 ## Onda 7: perfis
