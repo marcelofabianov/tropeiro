@@ -1,6 +1,6 @@
 [project]
 name = "tropeiro"
-version = "0.1.0"
+version = "0.2.0"
 description = "Controla o Ollama e abre agentes de código no GNOME"
 requires-python = ">=3.13"
 dependencies = []  # PyGObject, GTK and libadwaita come from the distribution
