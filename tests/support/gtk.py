@@ -41,8 +41,10 @@ def find_window(kind: type[Gtk.Window]) -> Gtk.Window | None:
 def save_screenshot(window: Gtk.Window, file: Path) -> None:
     let_pass(_ANIMATION_SECONDS)
     # There is nothing to draw while the window still has a new size to apply.
-    wait_until(lambda: _draw(window))
-    window.get_native().get_renderer().render_texture(_draw(window), None).save_to_png(str(file))
+    drawings: list[Gsk.RenderNode] = []
+    if not wait_until(lambda: (drawing := _draw(window)) and not drawings.append(drawing)):
+        raise TimeoutError(f"nothing to draw for {file.name}")
+    window.get_native().get_renderer().render_texture(drawings[0], None).save_to_png(str(file))
 
 
 def _draw(window: Gtk.Window) -> Gsk.RenderNode | None:

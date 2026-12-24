@@ -146,9 +146,10 @@ def capture_library(window: MainWindow) -> None:
     require(lambda: variants.installed and variants.buttons)
     save_screenshot(variants, IMAGES / "versoes.png")
     variants.close()
+    library.close()
+    save_screenshot(window, IMAGES / "instalando.png")
     window.backend.downloads.cancel("qwen3:4b")
     require(lambda: not window.backend.downloads.active)
-    library.close()
 
 
 def capture_agents(window: MainWindow) -> None:
