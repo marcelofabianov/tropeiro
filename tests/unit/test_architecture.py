@@ -1,4 +1,4 @@
-"""Layers, and size of files and functions."""
+"""Rules 1 and 2 of AGENTS.md: layers, and size of files and functions."""
 
 import ast
 from pathlib import Path

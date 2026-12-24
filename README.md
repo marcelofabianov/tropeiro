@@ -62,4 +62,11 @@ Precisa de `uv` e `shellcheck`. `make help` mostra os outros comandos.
 
 Os testes usam um serviço temporário do usuário e uma API falsa. Os agentes instalados rodam com configuração isolada e sem usar a sua conta. Do Ollama real, só leem o estado, os modelos e os logs. Janelas aparecem na tela por alguns segundos.
 
-O histórico das funcionalidades está em [ONDAS.md](ONDAS.md).
+| Documento | O que tem |
+|---|---|
+| [AGENTS.md](AGENTS.md) | Estrutura e regras do código |
+| [Pilares](_docs/desenvolvimento/pilares.md) | O que vence quando dois princípios entram em conflito |
+| [Ferramentas](_docs/desenvolvimento/ferramentas.md) | O que cada verificação faz e o que fazer quando reprova |
+| [Decisões](_docs/adr/) | Por que o projeto é organizado assim |
+| [CHANGELOG.md](CHANGELOG.md) | O que mudou em cada versão |
+| [ONDAS.md](ONDAS.md) | Histórico e próximas funcionalidades |
