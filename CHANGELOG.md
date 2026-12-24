@@ -10,6 +10,10 @@ Antes da 1.0.0, o que seria uma versão maior sobe a menor. Cada mudança entra 
 
 ## [Não lançado]
 
+## [0.1.0] - 2026-12-24
+
+Primeira versão.
+
 ### Novo
 
 - **Controle do serviço:** inicia, para e reinicia o Ollama, e define se ele liga junto com o computador. Pede confirmação antes de interromper uma resposta.
@@ -23,3 +27,6 @@ Antes da 1.0.0, o que seria uma versão maior sobe a menor. Cada mudança entra 
 - **Abrir o último agente:** repete a última abertura pelo botão direito no ícone.
 - **Dados salvos:** favoritos, configurações e escolhas de cada agente ficam em um banco SQLite, em `~/.local/share/tropeiro/tropeiro.db`.
 - **Atalho no menu do GNOME:** criado por `make install`.
+
+[Não lançado]: https://github.com/marcelofabianov/tropeiro/compare/v0.1.0...develop
+[0.1.0]: https://github.com/marcelofabianov/tropeiro/releases/tag/v0.1.0
