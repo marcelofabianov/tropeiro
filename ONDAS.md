@@ -41,7 +41,7 @@ Cada onda é entregue e testada antes de a próxima começar.
 ## Organização: Tropeiro (pronta)
 
 - [x] Nome novo e código em camadas
-- [x] Regras, pilares, `Makefile` e cobertura mínima dos testes
+- [x] Regras, pilares, `Makefile`, hooks do Git e cobertura mínima
 
 ## Onda 6: perfis
 

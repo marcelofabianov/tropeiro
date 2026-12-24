@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+gitleaks git --no-banner --log-level error
+make --no-print-directory check

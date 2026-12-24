@@ -53,12 +53,12 @@ As escolhas dos agentes ficam em `~/.config/tropeiro/agent.json`. As configuraç
 ## Desenvolvimento
 
 ```bash
-make setup         # instala as ferramentas em .venv
+make setup         # instala as ferramentas em .venv e liga os hooks do Git
 make check         # formatação, lint, todos os testes e cobertura
 make screenshots   # refaz as imagens do guia
 ```
 
-Precisa de `uv` e `shellcheck`. `make help` mostra os outros comandos.
+Precisa de `uv`, `shellcheck` e `gitleaks`. `make help` mostra os outros comandos.
 
 Os testes usam um serviço temporário do usuário e uma API falsa. Os agentes instalados rodam com configuração isolada e sem usar a sua conta. Do Ollama real, só leem o estado, os modelos e os logs. Janelas aparecem na tela por alguns segundos.
 

@@ -10,7 +10,7 @@ SHELL_FILES := $(wildcard scripts/*.sh .githooks/*)
 help: ## Show the available targets
 	@awk 'BEGIN { FS = ":.*## " } /^[a-z0-9-]+:.*## / { printf "  %-18s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 
-setup: ## Install the development tools in .venv
+setup: ## Install the development tools in .venv and enable the git hooks
 	@scripts/setup.sh
 
 install: ## Add the application to the GNOME menu

@@ -70,10 +70,11 @@ O que cada um significa aqui está em [`_docs/desenvolvimento/pilares.md`](_docs
 22. **`CHANGELOG.md`:** mudança que a pessoa percebe entra em **Não lançado**, no mesmo commit. Mudança só interna fica de fora.
 23. **Versão:** SemVer, como descrito no `CHANGELOG.md`. Na `release/`, **Não lançado** vira a versão com a data e o número é atualizado em `pyproject.toml` e `uv.lock`. A tag `vX.Y.Z` é anotada e assinada, no merge em `main`.
 24. **Commit, push, merge, PR, tag e release** só com a autorização do desenvolvedor para aquela ação.
+25. **Hooks** não são pulados (`--no-verify`).
 
 ### Decisões
 
-25. **Dependência, camada, permissão ou regra nova** é decidida pelo desenvolvedor, com opções e recomendação. A decisão fica em `_docs/adr/`.
+26. **Dependência, camada, permissão ou regra nova** é decidida pelo desenvolvedor, com opções e recomendação. A decisão fica em `_docs/adr/`.
 
 ## Comandos
 
