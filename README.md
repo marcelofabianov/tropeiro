@@ -1,10 +1,10 @@
-<p align="center"><img src="icone.svg" width="96" alt=""></p>
+<p align="center"><img src="assets/icon.svg" width="96" alt=""></p>
 
-# Ollama Monitor
+# Tropeiro
 
-Janela simples para GNOME que controla o [Ollama](https://ollama.com) do seu computador, sem precisar do terminal.
+Janela simples para GNOME que controla o [Ollama](https://ollama.com) do seu computador e abre agentes de código. O nome vem de quem conduz a tropa.
 
-<p align="center"><img src="docs/imagens/principal.png" width="320" alt="Janela principal, com o serviço em execução, o uso da GPU e dois modelos na memória"></p>
+<p align="center"><img src="_docs/imagens/principal.png" width="320" alt="Janela principal, com o serviço em execução, o uso da GPU e dois modelos na memória"></p>
 
 Para aprender a usar, veja o **[guia com imagens](GUIA.md)**.
 
@@ -22,7 +22,7 @@ Antes de interromper uma resposta ou apagar um modelo, ele pede confirmação.
 ## Requisitos
 
 - Linux com systemd e o Ollama instalado como serviço do sistema (`ollama.service`), na porta padrão (11434)
-- Python 3.11 ou mais novo, PyGObject, GTK 4 e libadwaita 1.5 ou mais nova
+- Python 3.13 ou mais novo, PyGObject, GTK 4 e libadwaita 1.5 ou mais nova
 - Para ver o uso da GPU: placa AMD com o driver `amdgpu`. Sem ela, essa parte não aparece
 - Para abrir agentes: ao menos um deles instalado e um destes terminais: Tilix, Ghostty ou Ptyxis
 
@@ -31,31 +31,15 @@ Foi desenvolvido e testado no Fedora 42 com GNOME.
 ## Como abrir
 
 ```bash
-./ollama_monitor.py           # abre a janela
-./ollama_monitor.py --agente  # repete a última abertura de agente
+make install   # adiciona o Tropeiro ao menu do GNOME
+make run       # abre a janela sem instalar
 ```
 
-Para ter o aplicativo no menu do GNOME, crie `~/.local/share/applications/io.github.marcelofabianov.OllamaMonitor.desktop` com o conteúdo abaixo, trocando `/caminho` pela pasta do projeto:
-
-```ini
-[Desktop Entry]
-Type=Application
-Name=Ollama Monitor
-Comment=Iniciar e parar o Ollama
-Exec=/usr/bin/python3 /caminho/ollama_monitor.py
-Icon=/caminho/icone.svg
-Terminal=false
-Categories=Utility;
-Actions=agente;
-
-[Desktop Action agente]
-Name=Abrir o último agente
-Exec=/usr/bin/python3 /caminho/ollama_monitor.py --agente
-```
+O atalho aponta para a pasta do projeto. Se ela mudar de lugar, rode `make install` de novo.
 
 ## Como funciona
 
-A janela fica em `ollama_monitor.py`, e o comando de cada agente é montado em `agentes.py`. O aplicativo não abre porta nem roda em segundo plano.
+O aplicativo não abre porta nem roda em segundo plano.
 
 | Parte | De onde vem |
 |---|---|
@@ -64,15 +48,18 @@ A janela fica em `ollama_monitor.py`, e o comando de cada agente é montado em `
 | GPU | Arquivos do kernel em `/sys/class/drm` |
 | Logs | `journalctl` |
 
-As escolhas dos agentes ficam em `~/.config/ollama-monitor/agente.json`. As configurações do opencode, do Claude Code e do Codex não são alteradas.
+As escolhas dos agentes ficam em `~/.config/tropeiro/agent.json`. As configurações do opencode, do Claude Code e do Codex não são alteradas.
 
 ## Desenvolvimento
 
 ```bash
-testes/rodar.sh                    # roda todos os testes
-python3 -B docs/gerar_imagens.py   # refaz as imagens do guia
+make setup         # instala as ferramentas em .venv
+make check         # formatação, lint, todos os testes e cobertura
+make screenshots   # refaz as imagens do guia
 ```
 
-Os testes usam serviços temporários do usuário e uma API falsa. Os agentes instalados rodam com configuração isolada e sem usar a sua conta. Do Ollama real, só leem o estado, os modelos e os logs. Janelas aparecem na tela por alguns segundos.
+Precisa de `uv` e `shellcheck`. `make help` mostra os outros comandos.
+
+Os testes usam um serviço temporário do usuário e uma API falsa. Os agentes instalados rodam com configuração isolada e sem usar a sua conta. Do Ollama real, só leem o estado, os modelos e os logs. Janelas aparecem na tela por alguns segundos.
 
 O histórico das funcionalidades está em [ONDAS.md](ONDAS.md).

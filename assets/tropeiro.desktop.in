@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Tropeiro
+Comment=Controlar o Ollama e abrir agentes de código
+Exec="@ROOT@/scripts/tropeiro"
+Icon=@ROOT@/assets/icon.svg
+Terminal=false
+Categories=Utility;
+Keywords=ollama;ia;llm;modelo;agente;claude;codex;opencode;
+StartupNotify=true
+Actions=last-agent;
+
+[Desktop Action last-agent]
+Name=Abrir o último agente
+Exec="@ROOT@/scripts/tropeiro" --open-last-agent

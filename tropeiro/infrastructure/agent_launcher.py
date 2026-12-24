@@ -1,0 +1,77 @@
+"""Opens the agents installed on this computer in a terminal."""
+
+import os
+import re
+import shlex
+import shutil
+import sys
+from collections.abc import Callable
+from enum import StrEnum
+from pathlib import Path
+
+from gi.repository import Gio, GLib
+
+from tropeiro.domain.agent import Agent
+from tropeiro.domain.launch import LaunchChoice, LaunchPlan
+
+ENTRY_POINT = Path(__file__).resolve().parents[2] / "scripts" / "tropeiro"
+ENTER_AGENT_FLAG = "--enter-agent"
+
+# In order of preference, and how each one takes the directory and the command.
+TERMINALS: dict[str, Callable[[str, list[str]], list[str]]] = {
+    "tilix": lambda folder, command: [f"--working-directory={folder}", f"--command={shlex.join(command)}"],
+    "ghostty": lambda folder, command: [f"--working-directory={folder}", "-e", *command],
+    "ptyxis": lambda folder, command: ["--new-window", f"--working-directory={folder}", "--", *command],
+}
+
+
+class LaunchFailure(StrEnum):
+    AGENT_MISSING = "agent-missing"
+    DIRECTORY_MISSING = "directory-missing"
+    TERMINAL_MISSING = "terminal-missing"
+    TERMINAL_FAILED = "terminal-failed"
+
+
+def extend_path() -> None:
+    """Opened from the GNOME menu, PATH lacks the folders where these programs install themselves."""
+    home = Path.home()
+    node_versions = sorted(home.glob(".nvm/versions/node/v*/bin"), key=_node_version, reverse=True)
+    folders = [home / ".local/bin", home / ".opencode/bin", *node_versions, home / ".bun/bin"]
+    current = os.environ.get("PATH", os.defpath).split(os.pathsep)
+    missing = [str(folder) for folder in folders if folder.is_dir() and str(folder) not in current]
+    os.environ["PATH"] = os.pathsep.join(current + missing)
+
+
+def installed_agents() -> list[Agent]:
+    return [agent for agent in Agent if shutil.which(agent)]
+
+
+def open_in_terminal(choice: LaunchChoice) -> LaunchFailure | None:
+    """The terminal runs our entry point, which reads the saved choice and becomes the agent."""
+    if choice.agent not in installed_agents():
+        return LaunchFailure.AGENT_MISSING
+    if not Path(choice.directory).is_dir():
+        return LaunchFailure.DIRECTORY_MISSING
+    terminal = next((name for name in TERMINALS if shutil.which(name)), None)
+    if not terminal:
+        return LaunchFailure.TERMINAL_MISSING
+    command = [sys.executable, str(ENTRY_POINT), ENTER_AGENT_FLAG]
+    try:
+        arguments = TERMINALS[terminal](choice.directory, command)
+        Gio.Subprocess.new([terminal, *arguments], Gio.SubprocessFlags.NONE)
+    except GLib.Error:
+        return LaunchFailure.TERMINAL_FAILED
+    return None
+
+
+def become_agent(plan: LaunchPlan, directory: str) -> None:
+    """Replaces this process with the agent."""
+    for name in plan.unset_env:
+        os.environ.pop(name, None)
+    os.environ.update(plan.set_env)
+    os.chdir(directory)
+    os.execvp(plan.command[0], plan.command)
+
+
+def _node_version(folder: Path) -> list[int]:
+    return [int(number) for number in re.findall(r"\d+", folder.parent.name)]

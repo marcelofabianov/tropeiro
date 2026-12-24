@@ -1,4 +1,4 @@
-# Guia do Ollama Monitor
+# Guia do Tropeiro
 
 Como usar cada parte do aplicativo. As imagens usam modelos de exemplo.
 
@@ -11,13 +11,13 @@ Como usar cada parte do aplicativo. As imagens usam modelos de exemplo.
 
 ## Ligar e desligar o Ollama
 
-Abra o **Ollama Monitor** pelo menu do GNOME. O título mostra o estado do serviço. Se ele estiver parado, clique em **Iniciar** e digite a sua senha.
+Abra o **Tropeiro** pelo menu do GNOME. O título mostra o estado do serviço. Se ele estiver parado, clique em **Iniciar** e digite a sua senha.
 
-<img src="docs/imagens/parado.png" width="300" alt="Janela com o serviço parado e o botão Iniciar">
+<img src="_docs/imagens/parado.png" width="300" alt="Janela com o serviço parado e o botão Iniciar">
 
 Com o Ollama ligado, a janela mostra também o uso da GPU e os modelos na memória.
 
-<img src="docs/imagens/principal.png" width="300" alt="Janela com o serviço em execução">
+<img src="_docs/imagens/principal.png" width="300" alt="Janela com o serviço em execução">
 
 - **Parar:** desliga o Ollama e libera toda a memória que ele usa.
 - **Reiniciar:** desliga e liga de novo. Ajuda quando ele trava.
@@ -25,7 +25,7 @@ Com o Ollama ligado, a janela mostra também o uso da GPU e os modelos na memór
 
 Se houver um modelo na memória, o aplicativo confirma antes de parar ou reiniciar, porque uma resposta em andamento seria cortada.
 
-<img src="docs/imagens/confirmar-parada.png" width="300" alt="Confirmação antes de parar o Ollama">
+<img src="_docs/imagens/confirmar-parada.png" width="300" alt="Confirmação antes de parar o Ollama">
 
 ## Liberar a memória
 
@@ -37,11 +37,11 @@ Clique em **Liberar** para tirá-lo da memória agora. O Ollama continua ligado,
 
 1. Clique em **Modelos instalados**. A lista vai do maior para o menor.
 
-   <img src="docs/imagens/modelos-instalados.png" width="380" alt="Lista de modelos instalados, cada um com uma lixeira">
+   <img src="_docs/imagens/modelos-instalados.png" width="380" alt="Lista de modelos instalados, cada um com uma lixeira">
 
 2. Clique na lixeira do modelo e confirme em **Apagar**.
 
-   <img src="docs/imagens/apagar-modelo.png" width="380" alt="Confirmação antes de apagar um modelo">
+   <img src="_docs/imagens/apagar-modelo.png" width="380" alt="Confirmação antes de apagar um modelo">
 
 **Apagar não tem volta:** para usar o modelo de novo, será preciso baixá-lo ou criá-lo outra vez.
 
@@ -56,7 +56,7 @@ O aplicativo abre o opencode, o Claude Code ou o Codex no terminal, já configur
 2. Escolha o agente e as opções. O texto acima do botão diz se a conversa fica no seu computador ou vai para a nuvem.
 3. Clique em **Abrir**.
 
-<img src="docs/imagens/agente-local.png" width="420" alt="Abrir o opencode com um modelo do Ollama">
+<img src="_docs/imagens/agente-local.png" width="420" alt="Abrir o opencode com um modelo do Ollama">
 
 ### Modelos: do Ollama ou da conta
 
@@ -65,7 +65,7 @@ O aplicativo abre o opencode, o Claude Code ou o Codex no terminal, já configur
 
 O opencode abre só com modelos do Ollama. Para usar outros provedores, abra-o direto no terminal.
 
-<img src="docs/imagens/agente-conta.png" width="420" alt="Abrir o Claude Code com um modelo da conta">
+<img src="_docs/imagens/agente-conta.png" width="420" alt="Abrir o Claude Code com um modelo da conta">
 
 **Contexto pequeno:** agentes precisam de espaço para ler o projeto. Se o modelo local tiver menos de 64 mil tokens de contexto, a janela avisa. Ele abre mesmo assim, mas pode esquecer partes da conversa.
 
@@ -103,7 +103,7 @@ As escolhas de cada agente ficam salvas. Para repetir a última sem abrir a jane
 
 Clique em **Ver logs** para ler até 200 linhas recentes. A seta circular atualiza a lista.
 
-<img src="docs/imagens/logs.png" width="640" alt="Janela com os logs do Ollama">
+<img src="_docs/imagens/logs.png" width="640" alt="Janela com os logs do Ollama">
 
 As consultas que o próprio aplicativo faz ao Ollama (`/api/ps`) não aparecem nessa janela.
 

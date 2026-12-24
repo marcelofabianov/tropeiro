@@ -38,6 +38,11 @@ Cada onda é entregue e testada antes de a próxima começar.
 - [x] Esforço, permissões e conversa (nova, continuar ou escolher)
 - [x] Avisar quando o contexto do modelo local é pequeno
 
+## Organização: Tropeiro (pronta)
+
+- [x] Nome novo e código em camadas
+- [x] `Makefile` e cobertura mínima dos testes
+
 ## Onda 6: perfis
 
 - [ ] Salvar combinações com nome e abri-las pelo botão direito no ícone

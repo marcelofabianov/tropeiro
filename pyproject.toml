@@ -1,0 +1,48 @@
+[project]
+name = "tropeiro"
+version = "0.1.0"
+description = "Controla o Ollama e abre agentes de código no GNOME"
+requires-python = ">=3.13"
+dependencies = []  # PyGObject, GTK and libadwaita come from the distribution
+
+[dependency-groups]
+dev = ["coverage==7.13.0", "pytest==9.0.2", "ruff==0.14.10"]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 110
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "C90", "N", "PLR0915", "PLR2004", "RUF100", "ERA"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-statements = 30
+
+[tool.ruff.lint.pep8-naming]
+extend-ignore-names = ["do_*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers -p no:cacheprovider"
+pythonpath = ["."]
+markers = [
+    "unit: no process, network or window",
+    "integration: windows with a temporary user service and a fake API",
+    "e2e: agents installed on this computer, with the fake API",
+]
+
+[tool.coverage.run]
+source = ["tropeiro"]
+branch = true
+parallel = true
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
+skip_covered = true
