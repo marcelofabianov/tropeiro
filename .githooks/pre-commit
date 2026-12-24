@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+scripts/branch-check.sh
+gitleaks git --staged --no-banner --log-level error
+make --no-print-directory lint test-unit
