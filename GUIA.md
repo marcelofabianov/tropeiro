@@ -9,6 +9,7 @@ Como usar cada parte do aplicativo. As imagens usam modelos de exemplo.
 - [Instalar modelos](#instalar-modelos)
 - [Apagar modelos que você não usa](#apagar-modelos-que-você-não-usa)
 - [Abrir um agente de código](#abrir-um-agente-de-código)
+- [Salvar perfis](#salvar-perfis)
 - [Ver os logs](#ver-os-logs)
 - [Onde ficam os seus dados](#onde-ficam-os-seus-dados)
 - [Problemas comuns](#problemas-comuns)
@@ -181,6 +182,27 @@ No opencode, uma conversa continuada mantém o modelo que ela já usava, mesmo q
 
 As escolhas de cada agente ficam salvas. Para repetir a última sem abrir a janela, clique com o botão direito no ícone do aplicativo e escolha **Abrir o último agente**. Se algo impedir, como uma pasta apagada, a janela principal se abre.
 
+## Salvar perfis
+
+Um perfil guarda com um nome todas as escolhas de **Abrir agente**: agente, modelo, raciocínio, permissões, conversa e pasta.
+
+1. Em **Abrir agente**, faça as escolhas e clique em **Salvar como perfil**.
+2. Confira o nome, que já vem com o da pasta, e clique em **Salvar**.
+
+   <img src="_docs/imagens/salvar-perfil.png" width="420" alt="Janela que pede o nome do perfil">
+
+Os perfis aparecem na janela principal. Cada um mostra o agente, o modelo, a pasta e se a conversa é local ou vai para a nuvem.
+
+<img src="_docs/imagens/perfis.png" width="300" alt="Janela principal com dois perfis">
+
+- **Abrir:** clique no perfil. Outra forma é clicar com o botão direito no ícone do aplicativo e escolher o nome. No menu, os que usam a nuvem têm "(nuvem)" ao lado.
+- **Alterar:** faça as escolhas de novo e salve com o mesmo nome. O aplicativo avisa que vai substituir.
+- **Apagar:** clique na lixeira e confirme. O projeto e as conversas não são apagados.
+
+Perfis com modelo local precisam do Ollama ligado. A janela principal avisa se ele estiver parado, mas o menu do ícone não. Se um perfil do menu não puder abrir, como quando a pasta foi apagada, a janela principal aparece.
+
+Abrir um perfil também o torna a última abertura, usada por **Abrir o último agente**.
+
 ## Ver os logs
 
 Clique em **Ver logs** para ler até 200 linhas recentes. A seta circular atualiza a lista.
@@ -191,7 +213,7 @@ As consultas que o próprio aplicativo faz ao Ollama (`/api/ps`) não aparecem n
 
 ## Onde ficam os seus dados
 
-Favoritos, filtro da tabela e as últimas escolhas de cada agente ficam só no seu computador, em `~/.local/share/tropeiro/tropeiro.db`. Para começar do zero, feche o Tropeiro e apague esse arquivo. Os modelos instalados não são afetados.
+Perfis, favoritos, filtro da tabela e as últimas escolhas de cada agente ficam só no seu computador, em `~/.local/share/tropeiro/tropeiro.db`. Para começar do zero, feche o Tropeiro e apague esse arquivo. Os modelos instalados não são afetados.
 
 O Tropeiro acessa a internet só para ler a lista de modelos em `ollama.com`. Quem baixa os modelos é o Ollama.
 
@@ -208,5 +230,6 @@ O Tropeiro acessa a internet só para ler a lista de modelos em `ollama.com`. Qu
 | Um modelo com nota 5 está lento | Veja em **Modelos na memória** quanto dele está na GPU. Outros programas ou modelos podem estar ocupando a placa |
 | O bloco **GPU** não aparece | Só funciona com placas AMD que usam o driver `amdgpu` |
 | Um agente não aparece na lista | Confira se ele está instalado: rode o nome dele (`opencode`, `claude` ou `codex`) no terminal |
+| Os perfis não aparecem no botão direito | Rode `make install` na pasta do projeto |
 | "Nenhum terminal encontrado" | Instale o Tilix, o Ghostty ou o Ptyxis |
 | "A pasta não existe mais" | Escolha outra pasta em **Abrir agente** |

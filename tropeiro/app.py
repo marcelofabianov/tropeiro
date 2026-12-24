@@ -13,9 +13,13 @@ from tropeiro.infrastructure.agent_launcher import (
 from tropeiro.infrastructure.choice_store import ChoiceStore
 from tropeiro.infrastructure.database import open_database
 from tropeiro.infrastructure.ollama_api import DEFAULT_URL
+from tropeiro.infrastructure.profile_store import ProfileStore
+from tropeiro.infrastructure.shortcut import OPEN_PROFILE_FLAG, Shortcut
 from tropeiro.ui.application import Application
+from tropeiro.ui.labels import list_menu_actions
 
 OPEN_LAST_AGENT_FLAG = "--open-last-agent"
+INSTALL_SHORTCUT_FLAG = "--install-shortcut"
 
 
 def main(arguments: list[str]) -> int:
@@ -24,7 +28,28 @@ def main(arguments: list[str]) -> int:
         return enter_agent()
     if OPEN_LAST_AGENT_FLAG in arguments and open_last_agent():
         return 0
+    if INSTALL_SHORTCUT_FLAG in arguments:
+        return install_shortcut()
+    if OPEN_PROFILE_FLAG in arguments and open_profile(arguments[arguments.index(OPEN_PROFILE_FLAG) + 1 :]):
+        return 0
     return Application().run([])
+
+
+def install_shortcut() -> int:
+    shortcut = Shortcut()
+    shortcut.install(list_menu_actions(ProfileStore(open_database()).load()))
+    print(shortcut.file)
+    return 0
+
+
+def open_profile(values: list[str]) -> bool:
+    """Without the profile, or on failure, the caller opens the window instead."""
+    database = open_database()
+    profile = ProfileStore(database).find(int(values[0])) if values and values[0].isdecimal() else None
+    if not profile:
+        return False
+    ChoiceStore(database).save(profile.choice)  # the terminal reads it from there
+    return open_in_terminal(profile.choice) is None
 
 
 def open_last_agent() -> bool:

@@ -52,9 +52,10 @@ Cada onda é entregue e testada antes de a próxima começar.
 - [x] Nota de 0 a 5 de cada modelo para o computador
 - [x] Banco SQLite para favoritos, configurações e escolhas dos agentes
 
-## Onda 7: perfis
+## Onda 7: perfis (pronta)
 
-- [ ] Salvar combinações com nome e abri-las pelo botão direito no ícone
+- [x] Salvar combinações com nome e abri-las pela janela principal
+- [x] Abrir um perfil pelo botão direito no ícone
 
 ## Onda 8: extras
 

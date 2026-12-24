@@ -28,6 +28,21 @@ _MIGRATIONS = (  # never change one that was released: add another
         downloads INTEGER NOT NULL
     ) STRICT;
     """,
+    # AUTOINCREMENT: the menu of GNOME may still show a deleted profile, and its id must not open another.
+    """
+    CREATE TABLE profile (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL UNIQUE,
+        agent TEXT NOT NULL,
+        origin TEXT NOT NULL,
+        directory TEXT NOT NULL,
+        model TEXT,
+        effort TEXT,
+        permission TEXT NOT NULL,
+        session TEXT NOT NULL,
+        context_tokens INTEGER CHECK (context_tokens > 0)
+    ) STRICT;
+    """,
 )
 
 

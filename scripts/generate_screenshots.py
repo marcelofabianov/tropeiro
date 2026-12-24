@@ -15,10 +15,12 @@ from tests.support.user_unit import SYSTEMCTL, UserUnit  # noqa: E402
 from tropeiro.domain.agent import Agent, Origin, Permission  # noqa: E402
 from tropeiro.domain.catalog import CatalogModel, ModelVariant  # noqa: E402
 from tropeiro.domain.fitness import Hardware  # noqa: E402
+from tropeiro.domain.launch import LaunchChoice  # noqa: E402
 from tropeiro.infrastructure.database import open_database  # noqa: E402
 from tropeiro.infrastructure.gpu import Gpu  # noqa: E402
 from tropeiro.infrastructure.journal import ServiceJournal  # noqa: E402
 from tropeiro.infrastructure.ollama_api import OllamaApi  # noqa: E402
+from tropeiro.infrastructure.shortcut import Shortcut  # noqa: E402
 from tropeiro.infrastructure.systemd import SystemdService  # noqa: E402
 from tropeiro.ui import agent_window  # noqa: E402
 from tropeiro.ui.application import Application  # noqa: E402
@@ -30,6 +32,7 @@ from tropeiro.ui.variants_window import VariantsWindow  # noqa: E402
 
 IMAGES = ROOT / "_docs" / "imagens"
 FOLDER = "/home/voce/projetos/meu-site"
+API = "/home/voce/projetos/api"
 MODEL = "qwen3:8b"
 INSTALLED = (  # (name, size, parameters)
     ("gpt-oss:20b", 13_800_000_000, "20.9B"),
@@ -91,6 +94,7 @@ def example_backend(folder: Path, unit: UserUnit, ollama: FakeOllama) -> Backend
         api=OllamaApi(ollama.url),
         gpu=Gpu(folder / "cards"),
         database=open_database(folder / "tropeiro.db"),
+        shortcut=Shortcut(folder / "tropeiro.desktop"),
     )
     backend.hardware = Hardware(ram_bytes=32_000_000_000, vram_bytes=GPU["mem_info_vram_total"])
     return backend
@@ -177,6 +181,24 @@ def capture_agents(window: MainWindow) -> None:
     agents.close()
 
 
+def capture_profiles(window: MainWindow) -> None:
+    window.agent_row.emit("activated")
+    agents = find_window(agent_window.AgentWindow)
+    require(agents.save_button.get_sensitive)
+    agents.directory = FOLDER
+    agents.directory_row.set_subtitle(FOLDER)
+    agents.save_button.emit("clicked")
+    require(lambda: agents.get_visible_dialog() is not None)
+    save_screenshot(agents, IMAGES / "salvar-perfil.png")
+    agents.get_visible_dialog().force_close()
+    agents.close()
+    local = LaunchChoice(Agent.OPENCODE, Origin.OLLAMA, FOLDER, MODEL, permission=Permission.ASK)
+    window.backend.profiles.save("Meu site", local)
+    window.backend.profiles.save("Revisar a API", LaunchChoice(Agent.CLAUDE, Origin.ACCOUNT, API, "opus"))
+    window.profiles_group.show_profiles(window.backend.profiles.load())
+    save_screenshot(window, IMAGES / "perfis.png")
+
+
 def capture_log(window: MainWindow) -> None:
     log = LogWindow(window, window.backend.journal)
     log.set_default_size(900, 260)
@@ -184,6 +206,16 @@ def capture_log(window: MainWindow) -> None:
     require(log.reload_button.get_sensitive)
     save_screenshot(log, IMAGES / "logs.png")
     log.close()
+
+
+CAPTURES = (
+    capture_service,
+    capture_models,
+    capture_library,
+    capture_agents,
+    capture_log,
+    capture_profiles,
+)
 
 
 def main() -> None:
@@ -195,7 +227,7 @@ def main() -> None:
             unit.systemctl("enable", unit.name)
             window = MainWindow(app, example_backend(Path(folder), unit, ollama))
             window.present()
-            for capture in (capture_service, capture_models, capture_library, capture_agents, capture_log):
+            for capture in CAPTURES:
                 capture(window)
             window.close()
     finally:

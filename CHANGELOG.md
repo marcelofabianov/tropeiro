@@ -10,6 +10,10 @@ Antes da 1.0.0, o que seria uma versão maior sobe a menor. Cada mudança entra 
 
 ## [Não lançado]
 
+### Novo
+
+- **Perfis:** salva com um nome as escolhas de **Abrir agente** e as abre com um clique, na janela principal ou pelo botão direito no ícone.
+
 ## [0.1.0] - 2026-12-24
 
 Primeira versão.
