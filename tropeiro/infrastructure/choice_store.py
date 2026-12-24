@@ -1,16 +1,20 @@
 """Keeps the last choice made for each agent."""
 
-import json
+import sqlite3
 from dataclasses import asdict, dataclass, field
-from pathlib import Path
-
-from gi.repository import GLib
 
 from tropeiro.domain.agent import Agent, Origin, Permission, Session
 from tropeiro.domain.launch import LaunchChoice
 
+_COLUMNS = "agent, origin, directory, model, effort, permission, session, context_tokens"
+_SAVE = f"""
+    REPLACE INTO agent_choice ({_COLUMNS})
+    VALUES (:agent, :origin, :directory, :model, :effort, :permission, :session, :context_tokens)
+"""
+_LOAD = f"SELECT {_COLUMNS} FROM agent_choice ORDER BY sequence"
 
-@dataclass
+
+@dataclass(frozen=True)
 class SavedChoices:
     last_agent: Agent | None = None
     by_agent: dict[Agent, LaunchChoice] = field(default_factory=dict)
@@ -21,31 +25,28 @@ class SavedChoices:
 
 
 class ChoiceStore:
-    def __init__(self, file: Path | None = None) -> None:
-        self.file = file or Path(GLib.get_user_config_dir()) / "tropeiro" / "agent.json"
+    def __init__(self, database: sqlite3.Connection) -> None:
+        self._database = database
 
     def load(self) -> SavedChoices:
-        """An unreadable file or choice is ignored: the user just chooses again."""
-        try:
-            content = json.loads(self.file.read_text())
-            choices = [_parse_choice(item) for item in content["choices"]]
-            last = Agent(content["last_agent"])
-        except (OSError, ValueError, KeyError, TypeError):
-            return SavedChoices()
-        return SavedChoices(last, {choice.agent: choice for choice in choices})
+        choices = [choice for row in self._database.execute(_LOAD) if (choice := _parse_choice(row))]
+        last_agent = choices[-1].agent if choices else None
+        return SavedChoices(last_agent, {choice.agent: choice for choice in choices})
 
     def save(self, choice: LaunchChoice) -> None:
-        choices = self.load().by_agent | {choice.agent: choice}
-        content = {"last_agent": choice.agent, "choices": [asdict(item) for item in choices.values()]}
-        self.file.parent.mkdir(parents=True, exist_ok=True)
-        self.file.write_text(json.dumps(content, ensure_ascii=False, indent=2) + "\n")
+        with self._database:
+            self._database.execute(_SAVE, asdict(choice))
 
 
-def _parse_choice(item: dict) -> LaunchChoice:
-    typed = {
-        "agent": Agent(item["agent"]),
-        "origin": Origin(item["origin"]),
-        "permission": Permission(item["permission"]),
-        "session": Session(item["session"]),
-    }
-    return LaunchChoice(**{**item, **typed})
+def _parse_choice(row: sqlite3.Row) -> LaunchChoice | None:
+    """A choice that this version does not accept is ignored: the user just chooses again."""
+    try:
+        typed = {
+            "agent": Agent(row["agent"]),
+            "origin": Origin(row["origin"]),
+            "permission": Permission(row["permission"]),
+            "session": Session(row["session"]),
+        }
+        return LaunchChoice(**{**dict(row), **typed})
+    except ValueError:
+        return None

@@ -1,5 +1,6 @@
 """Chooses a coding agent and how to open it in the terminal."""
 
+import sqlite3
 from functools import partial
 from pathlib import Path
 
@@ -196,7 +197,7 @@ class AgentWindow(Adw.Window):
         )
         try:
             self._store.save(choice)
-        except OSError as error:
+        except sqlite3.Error as error:
             show_toast(self.toasts, f"Não foi possível salvar as escolhas: {error}")
             return
         self._saved = self._store.load()

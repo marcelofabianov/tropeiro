@@ -43,16 +43,24 @@ Cada onda é entregue e testada antes de a próxima começar.
 - [x] Nome novo e código em camadas
 - [x] Regras, pilares, `Makefile`, hooks do Git e cobertura mínima
 
-## Onda 6: perfis
+## Onda 6: instalar modelos (pronta)
+
+- [x] Tabela com a biblioteca do Ollama, busca e ordenação
+- [x] Versões de cada modelo, com tamanho, contexto e instalação
+- [x] Progresso e cancelamento do download
+- [x] Favoritos
+- [x] Banco SQLite para favoritos, configurações e escolhas dos agentes
+
+## Onda 7: perfis
 
 - [ ] Salvar combinações com nome e abri-las pelo botão direito no ícone
 
-## Onda 7: extras
+## Onda 8: extras
 
 - [ ] Worktree do Git, busca na web, pastas adicionais e pastas recentes
 
 ## Fora do escopo
 
-Chat e download de modelos: o terminal já resolve, e a janela deve continuar simples.
+Chat: o terminal já resolve, e a janela deve continuar simples.
 
 Modos sem nenhuma proteção, como o `bypassPermissions` do Claude Code: quem precisar usa no terminal.

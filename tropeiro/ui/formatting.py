@@ -2,10 +2,12 @@
 
 from datetime import datetime, timedelta
 
+from tropeiro.domain.catalog import DownloadProgress
 from tropeiro.domain.model import InstalledModel, LoadedModel
 
 _BYTES_PER_GB = 1e9
 _FULLY_ON_GPU = 100
+_COUNT_UNITS = ((1_000_000, "mi"), (1_000, "mil"))
 _MINUTE = timedelta(minutes=1)
 _HOUR = timedelta(hours=1)
 _NEVER = timedelta(days=365)  # a negative keep_alive becomes a date centuries away
@@ -13,6 +15,22 @@ _NEVER = timedelta(days=365)  # a negative keep_alive becomes a date centuries a
 
 def format_size(size_bytes: int) -> str:
     return f"{size_bytes / _BYTES_PER_GB:.1f} GB".replace(".", ",")
+
+
+def format_count(count: int) -> str:
+    for size, unit in _COUNT_UNITS:
+        if count >= size:
+            return f"{count / size:.1f} {unit}".replace(".", ",").replace(",0 ", " ")
+    return str(count)
+
+
+def describe_download(progress: DownloadProgress) -> str:
+    if progress.finishing:
+        return "Conferindo os arquivos…"
+    if not progress.total_bytes:
+        return "Preparando…"
+    completed, total = format_size(progress.completed_bytes), format_size(progress.total_bytes)
+    return f"{completed} de {total} · {progress.fraction:.0%}"
 
 
 def describe_installed(model: InstalledModel) -> str:

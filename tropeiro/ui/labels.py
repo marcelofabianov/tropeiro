@@ -34,6 +34,16 @@ EFFORTS = {
     "persistent": "Persistente",
 }
 
+CAPABILITIES = {
+    "tools": "ferramentas",
+    "thinking": "raciocínio",
+    "vision": "imagens",
+    "embedding": "busca (embedding)",
+    "audio": "áudio",
+    "cloud": "nuvem",
+}
+_INPUTS = {"Text": "Texto", "Image": "Imagem", "Audio": "Áudio", "Video": "Vídeo"}
+
 _DEFAULT_PERMISSION = ("Padrão", "Segue a configuração do próprio programa.")
 _ASK = ("Perguntar antes", "Pede aprovação para editar arquivos e executar comandos.")
 _PERMISSIONS = {  # (name, explanation)
@@ -93,6 +103,10 @@ def name_origin(agent: Agent, origin: Origin) -> str:
 
 def name_effort(effort: str | None) -> str:
     return EFFORTS.get(effort, effort)
+
+
+def translate_inputs(inputs: str) -> str:
+    return ", ".join(_INPUTS.get(item, item) for item in inputs.split(", "))
 
 
 def describe_destination(agent: Agent, origin: Origin, context_tokens: int | None) -> str:

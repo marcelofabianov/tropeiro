@@ -1,16 +1,13 @@
-"""What comes from outside: systemd, Ollama, Codex, sysfs, the log and the saved file."""
+"""What comes from outside: systemd, Ollama, Codex, sysfs and the log."""
 
 import json
 import os
 
 import pytest
 
-from tropeiro.domain.agent import Agent, Origin, Permission, Session
-from tropeiro.domain.launch import LaunchChoice
 from tropeiro.domain.model import InstalledModel, ModelDetails
 from tropeiro.domain.service import ServiceState, ServiceStatus
 from tropeiro.infrastructure import agent_launcher
-from tropeiro.infrastructure.choice_store import ChoiceStore
 from tropeiro.infrastructure.codex_catalog import parse_catalog
 from tropeiro.infrastructure.gpu import Gpu, GpuUsage
 from tropeiro.infrastructure.journal import SHOWN_LINES, without_polling
@@ -85,28 +82,6 @@ def test_gpu_with_the_most_memory(tmp_path):
     add_card(tmp_path, "card0", gpu_busy_percent=1, mem_info_vram_used=1, mem_info_vram_total=512)
     add_card(tmp_path, "card1", gpu_busy_percent="", mem_info_vram_used=6, mem_info_vram_total=1200)
     assert Gpu(tmp_path).read() == GpuUsage(None, 6, 1200)
-
-
-def test_store_keeps_the_choice_of_each_agent(tmp_path):
-    store = ChoiceStore(tmp_path / "new" / "agent.json")
-    claude = LaunchChoice(
-        Agent.CLAUDE, Origin.OLLAMA, "/a", "q:1", "high", Permission.PLAN, Session.PICK, 65536
-    )
-    codex = LaunchChoice(Agent.CODEX, Origin.ACCOUNT, "/b")
-    store.save(claude)
-    store.save(codex)
-    assert store.load().last == codex
-    assert store.load().by_agent == {Agent.CLAUDE: claude, Agent.CODEX: codex}
-
-
-@pytest.mark.parametrize(
-    "content",
-    ["", "{}", "[]", '{"last_agent": "x", "choices": []}', '{"last_agent": "claude", "choices": [1]}'],
-)
-def test_broken_store_is_ignored(tmp_path, content):
-    file = tmp_path / "agent.json"
-    file.write_text(content)
-    assert ChoiceStore(file).load().last is None
 
 
 def test_path_gains_the_folders_of_the_programs(tmp_path, monkeypatch):

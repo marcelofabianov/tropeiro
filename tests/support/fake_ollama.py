@@ -2,19 +2,21 @@
 
 import json
 import threading
+from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
-from tests.support import agent_answers
+from tests.support import agent_answers, library_pages
 
 THINKER = "mimo-code:latest"
 PLAIN = "small:1b"
 MARKUP = "x<b>&y"
 LOADED_MARKUP = "a<b>&c:7b"
 GB = 1_000_000_000
+_TICK_SECONDS = 0.05
 
 
 def loaded(name: str, seconds: float, size: int = 7_674_160_741, vram: int | None = None) -> dict:
@@ -51,6 +53,10 @@ def default_details() -> dict[str, dict]:
     }
 
 
+def _line(event: dict) -> str:
+    return json.dumps(event) + "\n"
+
+
 @dataclass
 class FakeOllama:
     loaded: list[dict] = field(default_factory=default_loaded)
@@ -60,6 +66,8 @@ class FakeOllama:
     changes: list[tuple[str, dict]] = field(default_factory=list)
     conversations: list[dict] = field(default_factory=list)
     blocked_hosts: list[str] = field(default_factory=list)
+    pull_error: str = ""
+    pull_gate: threading.Event = field(default_factory=threading.Event)  # holds the download halfway
     tool_folders: dict[str, Any] = field(default_factory=dict)  # model: where it tries to act
 
     def __post_init__(self) -> None:
@@ -68,6 +76,7 @@ class FakeOllama:
         threading.Thread(target=self._server.serve_forever, daemon=True).start()
 
     def close(self) -> None:
+        self.pull_gate.set()
         self._server.shutdown()
         self._server.server_close()
 
@@ -103,6 +112,9 @@ class _Handler(BaseHTTPRequestHandler):
         self._answer(b"")
 
     def do_GET(self) -> None:
+        if self.path in library_pages.BY_PATH:
+            self._answer(library_pages.BY_PATH[self.path].encode())
+            return
         models = self.ollama.installed if self.path == "/api/tags" else self.ollama.loaded
         self._answer(json.dumps({"models": models}).encode())
 
@@ -114,10 +126,29 @@ class _Handler(BaseHTTPRequestHandler):
             self._stream(agent_answers.BY_PATH[path](body, self.ollama.tool_folders))
         elif path == "/api/show":
             self._answer(json.dumps(self.ollama.details.get(body["model"], {})).encode())
+        elif path == "/api/pull":
+            with suppress(BrokenPipeError):  # the download was canceled
+                self._pull(body["model"])
         elif path == "/api/generate":
             self._change(body, self.ollama.loaded, b'{"done_reason": "unload"}')
         else:
             self._answer(b"{}", 404)
+
+    def _pull(self, model: str) -> None:
+        self.ollama.changes.append((self.path, {"model": model}))
+        if self.ollama.failing:
+            self._answer(b'{"error": "no space left"}', 500)
+            return
+        layer = {"status": "pulling a", "digest": "a", "total": 4 * GB}
+        self._stream([_line({"status": "pulling manifest"}), _line({**layer, "completed": GB})])
+        while not self.ollama.pull_gate.wait(_TICK_SECONDS):
+            self.wfile.write(_line({**layer, "completed": GB}).encode())
+        if self.ollama.pull_error:
+            self.wfile.write(_line({"error": self.ollama.pull_error}).encode())
+            return
+        self.ollama.installed.append({"name": model, "size": 4 * GB})
+        done = [{**layer, "completed": 4 * GB}, {"status": "verifying sha256 digest"}, {"status": "success"}]
+        self.wfile.write("".join(map(_line, done)).encode())
 
     def do_DELETE(self) -> None:
         self._change(self._body(), self.ollama.installed, b"")

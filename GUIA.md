@@ -4,6 +4,7 @@ Como usar cada parte do aplicativo. As imagens usam modelos de exemplo.
 
 - [Ligar e desligar o Ollama](#ligar-e-desligar-o-ollama)
 - [Liberar a memória](#liberar-a-memória)
+- [Instalar modelos](#instalar-modelos)
 - [Apagar modelos que você não usa](#apagar-modelos-que-você-não-usa)
 - [Abrir um agente de código](#abrir-um-agente-de-código)
 - [Ver os logs](#ver-os-logs)
@@ -32,6 +33,25 @@ Se houver um modelo na memória, o aplicativo confirma antes de parar ou reinici
 Em **Modelos na memória**, cada linha mostra quanto o modelo ocupa e em quanto tempo ele sai sozinho.
 
 Clique em **Liberar** para tirá-lo da memória agora. O Ollama continua ligado, o modelo continua instalado e não é preciso senha. Se ele estiver respondendo, sai quando terminar.
+
+## Instalar modelos
+
+1. Clique em **Instalar modelos**. A tabela mostra a biblioteca do Ollama, do mais baixado para o menos baixado.
+
+   <img src="_docs/imagens/instalar-modelos.png" width="640" alt="Tabela de modelos com favoritos, busca e um download em andamento">
+
+2. Clique no modelo para ver as versões e escolha uma em **Instalar**.
+
+   <img src="_docs/imagens/versoes.png" width="480" alt="Versões de um modelo, com tamanho, contexto e o botão Instalar">
+
+O download continua se você fechar essas janelas, e o progresso aparece também na janela principal. O **X** cancela. Para continuar de onde parou, instale o mesmo modelo de novo.
+
+- **Busca:** procura no nome, na descrição e nos recursos. A descrição, em inglês, aparece ao passar o mouse no nome.
+- **Ordenar:** clique em **Modelo** ou **Downloads** no topo da tabela.
+- **Favoritos:** clique na estrela. **Só favoritos** filtra a lista, e a escolha fica salva.
+- **Lista:** é atualizada uma vez por dia. A seta circular atualiza na hora. Sem internet, aparece a última lista salva.
+
+A tabela só tem os modelos da biblioteca oficial. Os da comunidade, com nome no formato `autor/modelo`, continuam sendo instalados pelo terminal. Eles aparecem normalmente em **Modelos instalados**.
 
 ## Apagar modelos que você não usa
 
@@ -114,5 +134,7 @@ As consultas que o próprio aplicativo faz ao Ollama (`/api/ps`) não aparecem n
 | O estado é **Falhou** | Abra **Ver logs** para ver o motivo e clique em **Iniciar** |
 | **Modelos instalados** está apagado | O Ollama está parado: clique em **Iniciar** |
 | "Aguardando a resposta do Ollama…" não some | Clique em **Reiniciar** |
+| O botão **Instalar** está apagado | O Ollama está parado, ou essa versão já está instalada |
+| "A página da biblioteca mudou de formato" | O site do Ollama mudou, e o aplicativo precisa ser atualizado. Instale pelo terminal: `ollama pull nome` |
 | O bloco **GPU** não aparece | Só funciona com placas AMD que usam o driver `amdgpu` |
 | Um agente não aparece na lista | Confira se ele está instalado: rode o nome dele (`opencode`, `claude` ou `codex`) no terminal |

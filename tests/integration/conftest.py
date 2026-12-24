@@ -3,8 +3,9 @@ import pytest
 from tests.support.gtk import wait_until
 from tests.support.user_unit import SYSTEMCTL, UserUnit
 from tropeiro.domain.service import ServiceState
-from tropeiro.infrastructure.choice_store import ChoiceStore
+from tropeiro.infrastructure.database import open_database
 from tropeiro.infrastructure.journal import ServiceJournal
+from tropeiro.infrastructure.library_site import LibrarySite
 from tropeiro.infrastructure.ollama_api import OllamaApi
 from tropeiro.infrastructure.systemd import SystemdService
 from tropeiro.ui.application import Application
@@ -45,7 +46,8 @@ def backend(ollama, unit, tmp_path):
         service=SystemdService(unit.name, SYSTEMCTL),
         journal=ServiceJournal(unit.name, ("journalctl", "--user")),
         api=OllamaApi(ollama.url),
-        store=ChoiceStore(tmp_path / "config" / "tropeiro" / "agent.json"),
+        site=LibrarySite(ollama.url),
+        database=open_database(tmp_path / "data" / "tropeiro" / "tropeiro.db"),
     )
 
 
@@ -55,6 +57,9 @@ def window(app, backend):
     main.present()
     assert wait_until(lambda: main.state is ServiceState.INACTIVE and main.boot_switch.get_sensitive())
     yield main
+    for model in list(backend.downloads.active):
+        backend.downloads.cancel(model)
+    assert wait_until(lambda: not backend.downloads.active)
     dialog = main.get_visible_dialog()
     if dialog:
         dialog.force_close()

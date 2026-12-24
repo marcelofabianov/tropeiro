@@ -3,6 +3,7 @@
 import sys
 import tempfile
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -12,16 +13,19 @@ from tests.support.fake_ollama import FakeOllama, loaded  # noqa: E402
 from tests.support.gtk import find_window, save_screenshot, wait_until  # noqa: E402
 from tests.support.user_unit import SYSTEMCTL, UserUnit  # noqa: E402
 from tropeiro.domain.agent import Agent, Origin, Permission  # noqa: E402
-from tropeiro.infrastructure.choice_store import ChoiceStore  # noqa: E402
+from tropeiro.domain.catalog import CatalogModel, ModelVariant  # noqa: E402
+from tropeiro.infrastructure.database import open_database  # noqa: E402
 from tropeiro.infrastructure.gpu import Gpu  # noqa: E402
 from tropeiro.infrastructure.journal import ServiceJournal  # noqa: E402
 from tropeiro.infrastructure.ollama_api import OllamaApi  # noqa: E402
 from tropeiro.infrastructure.systemd import SystemdService  # noqa: E402
 from tropeiro.ui import agent_window  # noqa: E402
 from tropeiro.ui.application import Application  # noqa: E402
+from tropeiro.ui.library_window import LibraryWindow  # noqa: E402
 from tropeiro.ui.log_window import LogWindow  # noqa: E402
 from tropeiro.ui.main_window import Backend, MainWindow  # noqa: E402
 from tropeiro.ui.models_window import ModelsWindow  # noqa: E402
+from tropeiro.ui.variants_window import VariantsWindow  # noqa: E402
 
 IMAGES = ROOT / "_docs" / "imagens"
 FOLDER = "/home/voce/projetos/meu-site"
@@ -32,6 +36,18 @@ INSTALLED = (  # (name, size, parameters)
     ("gemma3:4b", 3_300_000_000, "4.3B"),
     ("llama3.2:3b", 2_000_000_000, "3.2B"),
 )
+LIBRARY = [
+    CatalogModel("qwen3", "Dense and mixture-of-experts models", ("4b", "8b", "30b"), ("tools",), 41_000_000),
+    CatalogModel("gemma3", "Runs on a single GPU", ("1b", "4b", "27b"), ("vision",), 39_500_000),
+    CatalogModel("gpt-oss", "Open models for reasoning", ("20b", "120b"), ("tools", "thinking"), 12_300_000),
+    CatalogModel("llama3.2", "Small models from Meta", ("1b", "3b"), ("tools",), 71_200_000),
+    CatalogModel("nomic-embed-text", "Text embeddings", (), ("embedding",), 101_700_000),
+]
+VARIANTS = [
+    ModelVariant("qwen3:4b", 2_500_000_000, "256K", "Text"),
+    ModelVariant("qwen3:8b", 5_200_000_000, "40K", "Text"),
+    ModelVariant("qwen3:30b", 19_000_000_000, "256K", "Text"),
+]
 GPU = {
     "gpu_busy_percent": 62,
     "mem_info_vram_used": 10_900_000_000,
@@ -73,7 +89,7 @@ def example_backend(folder: Path, unit: UserUnit, ollama: FakeOllama) -> Backend
         journal=ServiceJournal(unit.name, ("sh", "-c", f"cat '{folder}/log.txt'")),
         api=OllamaApi(ollama.url),
         gpu=Gpu(folder / "cards"),
-        store=ChoiceStore(folder / "agent.json"),
+        database=open_database(folder / "tropeiro.db"),
     )
 
 
@@ -106,6 +122,30 @@ def capture_models(window: MainWindow) -> None:
     models.rows["llama3.2:3b"][1].emit("clicked")
     capture_dialog(models, "apagar-modelo.png")
     models.close()
+
+
+def capture_library(window: MainWindow) -> None:
+    catalog = window.backend.catalog
+    catalog.save_models(LIBRARY, datetime.now().astimezone())
+    for name in ("qwen3", "gemma3"):
+        catalog.set_favorite(name, True)
+    window.backend.site.list_variants = lambda _model, on_answer: on_answer(VARIANTS, None)
+    window.library_row.emit("activated")
+    library = find_window(LibraryWindow)
+    require(lambda: library.installed)
+    library.set_default_size(1060, 520)
+    window.backend.downloads.start("qwen3:4b")
+    require(lambda: library.downloads_group.rows["qwen3:4b"].bar.get_fraction())
+    save_screenshot(library, IMAGES / "instalar-modelos.png")
+    library.open_variants(0)
+    variants = find_window(VariantsWindow)
+    variants.set_default_size(760, 360)
+    require(lambda: variants.installed and variants.buttons)
+    save_screenshot(variants, IMAGES / "versoes.png")
+    variants.close()
+    window.backend.downloads.cancel("qwen3:4b")
+    require(lambda: not window.backend.downloads.active)
+    library.close()
 
 
 def capture_agents(window: MainWindow) -> None:
@@ -151,7 +191,7 @@ def main() -> None:
             unit.systemctl("enable", unit.name)
             window = MainWindow(app, example_backend(Path(folder), unit, ollama))
             window.present()
-            for capture in (capture_service, capture_models, capture_agents, capture_log):
+            for capture in (capture_service, capture_models, capture_library, capture_agents, capture_log):
                 capture(window)
             window.close()
     finally:
