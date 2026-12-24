@@ -7,8 +7,11 @@ from functools import partial
 
 from gi.repository import Adw, GLib, Gtk
 
+from tropeiro.domain.agent import Origin
 from tropeiro.domain.model import LoadedModel
+from tropeiro.domain.profile import Profile
 from tropeiro.domain.service import ServiceState, ServiceStatus
+from tropeiro.infrastructure.agent_launcher import open_in_terminal
 from tropeiro.infrastructure.catalog_store import CatalogStore
 from tropeiro.infrastructure.choice_store import ChoiceStore
 from tropeiro.infrastructure.database import open_database
@@ -19,15 +22,18 @@ from tropeiro.infrastructure.library_site import LibrarySite
 from tropeiro.infrastructure.model_downloads import ModelDownloads
 from tropeiro.infrastructure.ollama_api import OllamaApi
 from tropeiro.infrastructure.process import CommandResult, OnResult
+from tropeiro.infrastructure.profile_store import ProfileStore
+from tropeiro.infrastructure.shortcut import Shortcut
 from tropeiro.infrastructure.systemd import SystemdService
 from tropeiro.ui.agent_window import AgentWindow
 from tropeiro.ui.downloads_group import DownloadsGroup
 from tropeiro.ui.gpu_group import GpuGroup
-from tropeiro.ui.labels import SERVICE_STATES
+from tropeiro.ui.labels import SERVICE_STATES, describe_failure, list_menu_actions
 from tropeiro.ui.library_window import LibraryWindow
 from tropeiro.ui.loaded_models_group import LoadedModelsGroup
 from tropeiro.ui.log_window import LogWindow
 from tropeiro.ui.models_window import ModelsWindow
+from tropeiro.ui.profiles_group import ProfilesGroup
 from tropeiro.ui.widgets import confirm_destructive, link_row, show_toast, with_header
 
 _REFRESH_SECONDS = 2
@@ -47,10 +53,12 @@ class Backend:
     gpu: Gpu = field(default_factory=Gpu)
     site: LibrarySite = field(default_factory=LibrarySite)
     database: sqlite3.Connection = field(default_factory=open_database)
+    shortcut: Shortcut = field(default_factory=Shortcut)
 
     def __post_init__(self) -> None:
         self.hardware = read_hardware(self.gpu)
         self.choices = ChoiceStore(self.database)
+        self.profiles = ProfileStore(self.database)
         self.catalog = CatalogStore(self.database)
         self.downloads = ModelDownloads(self.api.url)
 
@@ -98,6 +106,8 @@ class MainWindow(Adw.ApplicationWindow):
         self.downloads_group = DownloadsGroup(self.backend.downloads)
         self._finished_signal = self.backend.downloads.connect("finished", self._on_download_finished)
         self.loaded = LoadedModelsGroup(self.backend.api, partial(show_toast, self.toasts), self._read_models)
+        self.profiles_group = ProfilesGroup(self._open_profile, self._confirm_delete_profile)
+        self.profiles_group.show_profiles(self.backend.profiles.load())
         buttons = Gtk.Box(spacing=_BUTTON_SPACING, halign=Gtk.Align.CENTER)
         buttons.append(self.toggle_button)
         buttons.append(self.restart_button)
@@ -105,7 +115,14 @@ class MainWindow(Adw.ApplicationWindow):
         for row in (self.boot_switch, self.models_row, self.library_row, self.log_row, self.agent_row):
             service_group.add(row)
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=_GROUP_SPACING)
-        for part in (buttons, self.downloads_group, service_group, self.gpu_group, self.loaded):
+        for part in (
+            buttons,
+            self.downloads_group,
+            self.profiles_group,
+            service_group,
+            self.gpu_group,
+            self.loaded,
+        ):
             content.append(part)
         self.page.set_child(content)
         self.set_content(with_header(self.toasts))
@@ -139,7 +156,41 @@ class MainWindow(Adw.ApplicationWindow):
         ModelsWindow(self, self.backend.api, lambda: set(self.loaded.names)).present()
 
     def _open_agent(self) -> None:
-        AgentWindow(self, self.backend.api, self.backend.choices).present()
+        backend = self.backend
+        AgentWindow(self, backend.api, backend.choices, backend.profiles, self._on_profiles_changed).present()
+
+    def _on_profiles_changed(self) -> None:
+        profiles = self.backend.profiles.load()
+        self.profiles_group.show_profiles(profiles)
+        try:
+            self.backend.shortcut.update(list_menu_actions(profiles))
+        except OSError as error:
+            show_toast(self.toasts, f"Não foi possível atualizar o menu do GNOME: {error}")
+
+    def _open_profile(self, profile: Profile) -> None:
+        if profile.choice.origin is Origin.OLLAMA and self.state is not ServiceState.ACTIVE:
+            show_toast(self.toasts, "Este perfil usa um modelo local. Inicie o Ollama para abri-lo.")
+            return
+        try:
+            self.backend.choices.save(profile.choice)  # the terminal reads it from there
+        except sqlite3.Error as error:
+            show_toast(self.toasts, f"Não foi possível abrir o perfil: {error}")
+            return
+        failure = open_in_terminal(profile.choice)
+        if failure:
+            show_toast(self.toasts, describe_failure(failure, profile.choice))
+
+    def _confirm_delete_profile(self, profile: Profile) -> None:
+        body = f"{profile.name} sai da lista e do menu. A pasta do projeto e as conversas não são apagadas."
+        confirm_destructive(self, "Apagar o perfil?", body, "Apagar", lambda: self._delete_profile(profile))
+
+    def _delete_profile(self, profile: Profile) -> None:
+        try:
+            self.backend.profiles.delete(profile.id)
+        except sqlite3.Error as error:
+            show_toast(self.toasts, f"Não foi possível apagar o perfil: {error}")
+            return
+        self._on_profiles_changed()
 
     def _refresh(self) -> bool:
         self.read_status()

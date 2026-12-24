@@ -1,11 +1,12 @@
 """Texts of the screen for each value of the domain."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 
 from tropeiro.domain import reasoning
 from tropeiro.domain.agent import Agent, Origin, Permission, Session
 from tropeiro.domain.fitness import BestFit, Fitness, Hardware
 from tropeiro.domain.launch import LaunchChoice, has_enough_context
+from tropeiro.domain.profile import Profile
 from tropeiro.domain.service import ServiceState
 from tropeiro.infrastructure.agent_launcher import TERMINALS, LaunchFailure
 from tropeiro.ui.formatting import format_size
@@ -116,6 +117,21 @@ def name_origin(agent: Agent, origin: Origin) -> str:
 
 def name_effort(effort: str | None) -> str:
     return EFFORTS.get(effort, effort)
+
+
+def describe_profile(choice: LaunchChoice) -> str:
+    local = choice.origin is Origin.OLLAMA
+    destination = "Local" if local else f"Nuvem: {COMPANIES[choice.agent]}"
+    model = choice.model or ACCOUNT_DEFAULT_MODEL
+    return f"{AGENTS[choice.agent]} · {model} · {destination}\n{choice.directory}"
+
+
+def list_menu_actions(profiles: Sequence[Profile]) -> list[tuple[int, str]]:
+    """In the menu there is no window to warn that the project goes to the cloud."""
+    return [
+        (profile.id, f"{profile.name} (nuvem)" if profile.choice.origin is Origin.ACCOUNT else profile.name)
+        for profile in profiles
+    ]
 
 
 def describe_fitness(fitness: Fitness) -> str:
