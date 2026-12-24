@@ -20,7 +20,7 @@ O `.venv` enxerga os pacotes do sistema porque o PyGObject vem do Fedora.
 | Hook | O que verifica |
 |---|---|
 | `pre-commit` | Branch de trabalho do Git Flow (`feature/`, `hotfix/` ou `release/`), segredos, lint e testes `unit` |
-| `commit-msg` | Conventional Commits e nenhuma autoria atribuída a uma IA |
+| `commit-msg` | Conventional Commits, exceto na mensagem de um merge, e nenhuma autoria atribuída a uma IA |
 | `pre-push` | Segredos e `make check` |
 
 ## Testes em paralelo

@@ -60,6 +60,8 @@ def test_search_and_installed(library):
     assert "3 de 3" in library.status.get_text()
     library.search.set_text("code")
     assert wait_until(lambda: names(library) == ["mimo-code"])
+    library.search.set_text("ferramentas")
+    assert wait_until(lambda: names(library) == ["tiny"])
     library.search.set_text("nothing like this")
     assert wait_until(lambda: "Nenhum modelo" in library.status.get_text())
 
