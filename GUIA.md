@@ -5,7 +5,7 @@ Como usar cada parte do aplicativo. As imagens usam modelos de exemplo.
 - [Ligar e desligar o Ollama](#ligar-e-desligar-o-ollama)
 - [Liberar a memória](#liberar-a-memória)
 - [Apagar modelos que você não usa](#apagar-modelos-que-você-não-usa)
-- [Abrir o opencode](#abrir-o-opencode)
+- [Abrir um agente de código](#abrir-um-agente-de-código)
 - [Ver os logs](#ver-os-logs)
 - [Problemas comuns](#problemas-comuns)
 
@@ -48,31 +48,56 @@ Clique em **Liberar** para tirá-lo da memória agora. O Ollama continua ligado,
 - Só dá para apagar modelos parados. Se ele estiver na memória, clique antes em **Liberar** na janela principal.
 - O espaço liberado pode ser menor do que o tamanho mostrado, porque modelos derivados um do outro compartilham arquivos.
 
-## Abrir o opencode
+## Abrir um agente de código
 
-1. Clique em **Abrir o opencode**.
+O aplicativo abre o opencode, o Claude Code ou o Codex no terminal, já configurado. Só aparecem os que estão instalados.
 
-   <img src="docs/imagens/opencode.png" width="380" alt="Escolha de modelo, raciocínio, permissões e pasta">
+1. Clique em **Abrir agente**.
+2. Escolha o agente e as opções. O texto acima do botão diz se a conversa fica no seu computador ou vai para a nuvem.
+3. Clique em **Abrir**.
 
-2. Escolha o modelo, o raciocínio, as permissões e a pasta do projeto.
-3. Clique em **Abrir**. O opencode abre no terminal, já nessa pasta.
+<img src="docs/imagens/agente-local.png" width="420" alt="Abrir o opencode com um modelo do Ollama">
 
-**Raciocínio:** mostra só o que o modelo aceita. Alguns apenas ligam e desligam; outros têm níveis, como baixo e alto.
+### Modelos: do Ollama ou da conta
 
-**Só modelos locais:** aberto por aqui, o opencode só enxerga os modelos do seu Ollama, para o seu código não ir parar em um modelo da nuvem. Para usar outros provedores, abra o opencode direto no terminal.
+- **Do Ollama:** a conversa fica no seu computador. O Ollama precisa estar ligado. O programa ainda pode acessar a internet por conta própria, por exemplo para se atualizar.
+- **Da conta:** usa a sua conta da Anthropic (Claude Code) ou da OpenAI (Codex), e **o conteúdo do projeto é enviado a ela**. Funciona mesmo com o Ollama parado.
 
-**Permissões:**
+O opencode abre só com modelos do Ollama. Para usar outros provedores, abra-o direto no terminal.
 
-| Opção | O que o modelo pode fazer |
-|---|---|
-| Padrão do opencode | Segue o seu `opencode.json`. Sem regras lá, edita e executa comandos **sem perguntar** |
-| Perguntar antes | Pede a sua aprovação para editar arquivos e executar comandos |
-| Somente leitura | Lê e pesquisa, mas não edita nem executa comandos |
-| Aprovar tudo | Nunca pergunta. Só respeita o que estiver negado |
+<img src="docs/imagens/agente-conta.png" width="420" alt="Abrir o Claude Code com um modelo da conta">
 
-Na dúvida, use **Perguntar antes**.
+**Contexto pequeno:** agentes precisam de espaço para ler o projeto. Se o modelo local tiver menos de 64 mil tokens de contexto, a janela avisa. Ele abre mesmo assim, mas pode esquecer partes da conversa.
 
-As escolhas ficam salvas. Para repeti-las sem abrir a janela, clique com o botão direito no ícone do aplicativo e escolha **Abrir o opencode**.
+### Raciocínio
+
+Mostra só o que o modelo aceita. Alguns apenas ligam e desligam; outros têm níveis. Mais raciocínio costuma dar respostas melhores e mais lentas.
+
+### Permissões
+
+| Agente | Opção | O que o modelo pode fazer |
+|---|---|---|
+| Todos | Padrão | Segue a configuração do próprio programa. No opencode sem regras, edita e executa comandos **sem perguntar** |
+| opencode | Perguntar antes | Pede aprovação para editar arquivos e executar comandos |
+| opencode | Somente leitura | Lê e pesquisa, mas não edita nem executa comandos |
+| opencode | Aprovar tudo | Nunca pergunta. Só respeita o que estiver negado |
+| Claude Code | Planejar | Propõe um plano antes de alterar qualquer coisa |
+| Claude Code | Perguntar antes | Pede aprovação para editar arquivos e executar comandos |
+| Claude Code | Aceitar edições | Edita sem perguntar e pede aprovação para comandos |
+| Claude Code | Automático | Um classificador decide o que segue sem perguntar. Só com modelos da conta |
+| Codex | Somente leitura | Lê o projeto. Para alterar algo, precisa pedir |
+| Codex | Gravar na pasta | Edita só dentro da pasta e pede para sair dela |
+| Codex | Gravar sem perguntar | Edita só dentro da pasta e nunca pergunta |
+
+Na dúvida, use **Perguntar antes** ou, no Codex, **Gravar na pasta**.
+
+### Conversa
+
+Comece uma conversa nova ou continue a última. No Claude Code e no Codex, também dá para escolher em uma lista.
+
+### Repetir a última abertura
+
+As escolhas de cada agente ficam salvas. Para repetir a última sem abrir a janela, clique com o botão direito no ícone do aplicativo e escolha **Abrir o último agente**.
 
 ## Ver os logs
 
@@ -87,7 +112,7 @@ As consultas que o próprio aplicativo faz ao Ollama (`/api/ps`) não aparecem n
 | O que acontece | O que fazer |
 |---|---|
 | O estado é **Falhou** | Abra **Ver logs** para ver o motivo e clique em **Iniciar** |
-| **Modelos instalados** e **Abrir o opencode** estão apagados | O Ollama está parado: clique em **Iniciar** |
+| **Modelos instalados** está apagado | O Ollama está parado: clique em **Iniciar** |
 | "Aguardando a resposta do Ollama…" não some | Clique em **Reiniciar** |
 | O bloco **GPU** não aparece | Só funciona com placas AMD que usam o driver `amdgpu` |
-| "O opencode não foi encontrado" | Instale o opencode no PATH ou em `~/.opencode/bin` |
+| Um agente não aparece na lista | Confira se ele está instalado: rode o nome dele (`opencode`, `claude` ou `codex`) no terminal |

@@ -31,6 +31,23 @@ Cada onda é entregue e testada antes de a próxima começar.
 - [x] Abrir o opencode no terminal com modelo, nível de raciocínio e pasta
 - [x] Escolher as permissões: padrão, perguntar antes, somente leitura ou aprovar tudo
 
+## Onda 5: abrir agente (pronta)
+
+- [x] Escolher entre opencode, Claude Code e Codex
+- [x] Modelos do Ollama ou da conta, com aviso de para onde vai o conteúdo do projeto
+- [x] Esforço, permissões e conversa (nova, continuar ou escolher)
+- [x] Avisar quando o contexto do modelo local é pequeno
+
+## Onda 6: perfis
+
+- [ ] Salvar combinações com nome e abri-las pelo botão direito no ícone
+
+## Onda 7: extras
+
+- [ ] Worktree do Git, busca na web, pastas adicionais e pastas recentes
+
 ## Fora do escopo
 
 Chat e download de modelos: o terminal já resolve, e a janela deve continuar simples.
+
+Modos sem nenhuma proteção, como o `bypassPermissions` do Claude Code: quem precisar usa no terminal.

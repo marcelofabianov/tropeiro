@@ -14,7 +14,8 @@ import termios
 
 from comum import *
 
-opencode = m.achar_opencode()
+agentes.completar_path()
+opencode = agentes.shutil.which("opencode")
 if not opencode:
     print("PULADO opencode não instalado")
     terminar()
@@ -33,7 +34,7 @@ def ambiente(numero, escolhas):
         shutil.copy(pessoal, base / "config/opencode")
     env = {k: v for k, v in os.environ.items() if not k.startswith(("OPENCODE", "HERDR", "ORCA"))}
     env |= {f"XDG_{x.upper()}_HOME": str(base / x) for x in ("config", "data", "state", "cache")}
-    env |= {"TERM": "xterm-256color", **m.ambiente_opencode(escolhas)}
+    env |= {"TERM": "xterm-256color", **agentes.montar({"agente": "opencode", **escolhas}, m.API)[1]}
     return env
 
 
@@ -42,7 +43,7 @@ def abrir(numero, escolhas):
     processo, tela = pty.fork()
     if processo == 0:
         os.chdir(pasta_do_projeto(numero))
-        comando = m.montar_comando_opencode(opencode, escolhas)
+        comando = agentes.montar({"agente": "opencode", **escolhas}, m.API)[0]
         os.execve(opencode, [*comando, "--prompt", "diga oi"], env)
     fcntl.ioctl(tela, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 120, 0, 0))
     return processo, tela

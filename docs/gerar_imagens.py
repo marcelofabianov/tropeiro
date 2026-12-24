@@ -91,16 +91,31 @@ c.foto(modelos, "apagar-modelo.png")
 dialogo.force_close()
 modelos.close()
 
-w.linha_opencode.emit("activated")
-opencode = c.janela(m.JanelaDoOpencode)
-c.espera(lambda: opencode.botao.get_sensitive())
-opencode.lista_modelos.set_selected(opencode.modelos.index("qwen3:8b"))
-c.espera(lambda: opencode.botao.get_sensitive())
-opencode.lista_niveis.set_selected(2)
-opencode.lista_permissoes.set_selected(1)
-opencode.linha_pasta.set_subtitle("/home/voce/projetos/meu-site")
-c.foto(opencode, "opencode.png")
-opencode.close()
+c.DETALHES["qwen3:8b"]["parameters"] = "num_ctx 65536"
+c.agentes.instalados = lambda: list(c.agentes.NOMES)
+w.linha_agente.emit("activated")
+agente = c.janela(m.JanelaDeAgente)
+
+
+def escolher(lista, valor):
+    lista.set_selected([v for _, v in lista.itens].index(valor))
+    c.espera(lambda: agente.botao.get_sensitive())
+
+
+c.espera(lambda: agente.botao.get_sensitive())
+agente.linha_pasta.set_subtitle("/home/voce/projetos/meu-site")
+escolher(agente.lista_modelos, "qwen3:8b")
+escolher(agente.lista_niveis, "high")
+escolher(agente.lista_permissoes, "perguntar")
+c.foto(agente, "agente-local.png")
+escolher(agente.lista_agentes, "claude")
+escolher(agente.lista_origens, "conta")
+escolher(agente.lista_modelos, "opus")
+escolher(agente.lista_niveis, "high")
+escolher(agente.lista_permissoes, "plan")
+agente.linha_pasta.set_subtitle("/home/voce/projetos/meu-site")
+c.foto(agente, "agente-conta.png")
+agente.close()
 
 logs = m.JanelaDeLogs(w)
 logs.set_default_size(900, 260)

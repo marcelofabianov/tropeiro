@@ -17,36 +17,18 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
+import agentes  # noqa: E402
+
 SYSTEMCTL = ["systemctl"]
 JOURNALCTL = ["journalctl"]
 SERVICO = "ollama.service"
-ESCOLHAS = Path(GLib.get_user_config_dir()) / "ollama-monitor" / "opencode.json"
+ESCOLHAS = Path(GLib.get_user_config_dir()) / "ollama-monitor" / "agente.json"
 # Terminais aceitos, em ordem de preferência, e como cada um recebe a pasta e o comando.
 TERMINAIS = {
     "tilix": lambda pasta, comando: [f"--working-directory={pasta}", f"--command={shlex.join(comando)}"],
     "ghostty": lambda pasta, comando: [f"--working-directory={pasta}", "-e", *comando],
     "ptyxis": lambda pasta, comando: ["--new-window", f"--working-directory={pasta}", "--", *comando],
 }
-# Permissões do opencode: valor salvo, nome, explicação, regras e argumentos.
-# "execute" roda scripts com acesso à rede; por isso acompanha edição e comandos.
-PERMISSOES = [
-    ("padrao", "Padrão do opencode", "Segue o seu opencode.json. Sem regras lá, não pergunta.", {}, []),
-    (
-        "perguntar",
-        "Perguntar antes",
-        "Pede aprovação para editar arquivos e executar comandos.",
-        {"edit": "ask", "bash": "ask", "execute": "ask"},
-        [],
-    ),
-    (
-        "leitura",
-        "Somente leitura",
-        "Lê e pesquisa, mas não edita arquivos nem executa comandos.",
-        {"edit": "deny", "bash": "deny", "execute": "deny"},
-        [],
-    ),
-    ("tudo", "Aprovar tudo", "Nunca pergunta. Só respeita o que estiver negado.", {}, ["--auto"]),
-]
 LINHAS_DO_LOG = 200  # exibidas
 LINHAS_LIDAS = 5000  # lidas, antes de tirar as consultas a /api/ps
 API = "http://127.0.0.1:11434"
@@ -154,84 +136,31 @@ def descrever_prazo(modelo):
 
 
 def ler_escolhas():
+    """Último agente aberto e as opções de cada um: {"agente": ..., "opcoes": {agente: {...}}}."""
     try:
         escolhas = json.loads(ESCOLHAS.read_text())
-    except (OSError, ValueError):
-        return {}
-    return escolhas if isinstance(escolhas, dict) else {}
+        return {"agente": escolhas["agente"], "opcoes": dict(escolhas["opcoes"])}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {"agente": None, "opcoes": {}}
 
 
-def listar_niveis(detalhes):
-    """Níveis de raciocínio do modelo: lista de (nome na tela, valor enviado ao Ollama)."""
-    nomes = {"minimal": "Mínimo", "low": "Baixo", "medium": "Médio", "high": "Alto", "max": "Máximo"}
-    niveis = [("Padrão do modelo", None)]
-    if "thinking" not in (detalhes.get("capabilities") or []):
-        return niveis
-    valores = (detalhes.get("thinking") or {}).get("values") or [False, "low", "medium", "high"]
-    if False in valores:
-        niveis.append(("Sem raciocínio", "none"))
-    com_nome = [valor for valor in valores if isinstance(valor, str)]
-    if com_nome:
-        niveis += [(nomes.get(valor, valor), valor) for valor in com_nome]
-    elif True in valores:
-        niveis.append(("Com raciocínio", "high"))  # só liga e desliga: qualquer nível liga
-    return niveis
+def ultima_abertura():
+    """Opções do último agente aberto, ou None."""
+    escolhas = ler_escolhas()
+    opcoes = escolhas["opcoes"].get(escolhas["agente"])
+    return {**opcoes, "agente": escolhas["agente"]} if opcoes else None
 
 
-def achar_opencode():
-    # Aberto pelo menu do GNOME, o PATH não inclui a pasta de instalação do opencode.
-    pasta_padrao = Path.home() / ".opencode" / "bin"
-    return shutil.which("opencode") or shutil.which("opencode", path=str(pasta_padrao))
-
-
-def achar_permissao(escolhas):
-    valor = escolhas.get("permissao")
-    return next((permissao for permissao in PERMISSOES if permissao[0] == valor), PERMISSOES[0])
-
-
-def montar_comando_opencode(opencode, escolhas):
-    # O servidor em segundo plano do opencode não veria a configuração desta abertura.
-    return [opencode, "--standalone", *achar_permissao(escolhas)[4]]
-
-
-def configurar_opencode(escolhas):
-    """Configuração só desta abertura: o opencode a soma ao opencode.json, sem alterá-lo."""
-    # Sem ":latest", o nome coincide com o do opencode.json e mantém os limites definidos lá.
-    modelo = escolhas["modelo"].removesuffix(":latest")
-    opcoes = {"reasoningEffort": escolhas["nivel"]} if escolhas.get("nivel") else {}
-    ollama = {
-        "npm": "@ai-sdk/openai-compatible",
-        "options": {"baseURL": f"{API}/v1"},
-        "models": {modelo: {"options": opcoes}},
-    }
-    configuracao = {
-        "model": f"ollama/{modelo}",
-        "provider": {"ollama": ollama},
-        # Ao abrir, o opencode pode trocar o modelo padrão por outro que carregou antes, até da
-        # nuvem. Fixar o modelo nos agentes e só aceitar o Ollama evita isso.
-        "agent": {agente: {"model": f"ollama/{modelo}"} for agente in ("build", "plan")},
-        "enabled_providers": ["ollama"],
-    }
-    regras = achar_permissao(escolhas)[3]
-    if regras:
-        configuracao["permission"] = regras
-    return configuracao
-
-
-def ambiente_opencode(escolhas):
-    return {
-        "OPENCODE_CONFIG_CONTENT": json.dumps(configurar_opencode(escolhas)),
-        "OPENCODE_DISABLE_FREE_MODELS": "1",  # modelos gratuitos do opencode, que rodam na nuvem
-    }
-
-
-def abrir_terminal(pasta):
-    """Abre o terminal que vai rodar entrar_no_opencode(); devolve a mensagem de erro ou None."""
-    if not achar_opencode():
-        return "O opencode não foi encontrado."
+def abrir_terminal(escolhas):
+    """Abre o terminal que vai rodar entrar_no_agente(); devolve a mensagem de erro ou None."""
+    if escolhas["agente"] not in agentes.instalados():
+        return f"{agentes.NOMES.get(escolhas['agente'], 'O agente')} não foi encontrado."
+    pasta = escolhas["pasta"]
+    if not Path(pasta).is_dir():
+        return f"A pasta não existe mais: {pasta}"
     for terminal, montar in TERMINAIS.items():
         if shutil.which(terminal):
-            comando = [sys.executable, os.path.abspath(__file__), "--entrar-no-opencode"]
+            comando = [sys.executable, os.path.abspath(__file__), "--entrar-no-agente"]
             try:
                 Gio.Subprocess.new([terminal, *montar(pasta, comando)], Gio.SubprocessFlags.NONE)
             except GLib.Error as erro:
@@ -240,14 +169,19 @@ def abrir_terminal(pasta):
     return f"Nenhum terminal encontrado ({', '.join(TERMINAIS)})."
 
 
-def entrar_no_opencode():
-    """Já dentro do terminal: troca este processo pelo opencode, com as escolhas salvas."""
-    escolhas, opencode = ler_escolhas(), achar_opencode()
-    if not opencode or not escolhas.get("modelo"):
-        sys.exit("Escolha o modelo no Ollama Monitor e confira se o opencode está instalado.")
-    os.chdir(escolhas.get("pasta") or Path.home())
-    os.environ.update(ambiente_opencode(escolhas))
-    os.execv(opencode, montar_comando_opencode(opencode, escolhas))
+def entrar_no_agente():
+    """Já dentro do terminal: troca este processo pelo agente, com as escolhas salvas."""
+    escolhas = ultima_abertura()
+    if not escolhas or escolhas["agente"] not in agentes.instalados():
+        sys.exit("Escolha o agente no Ollama Monitor e confira se ele está instalado.")
+    comando, ambiente = agentes.montar(escolhas, API)
+    for nome, valor in ambiente.items():
+        if valor is None:
+            os.environ.pop(nome, None)
+        else:
+            os.environ[nome] = valor
+    os.chdir(escolhas["pasta"])
+    os.execvp(comando[0], comando)
 
 
 def fechar_com_esc(janela):
@@ -439,100 +373,200 @@ class JanelaDeModelos(Adw.Window):
         self.avisos.add_toast(Adw.Toast(title=mensagem, use_markup=False, timeout=5))
 
 
-class JanelaDoOpencode(Adw.Window):
-    """Escolhe modelo, nível de raciocínio, permissões e pasta, e abre o opencode no terminal."""
+class Lista(Adw.ComboRow):
+    """Linha de escolha com itens (nome, valor) e aviso só quando é a pessoa que troca."""
+
+    def __init__(self, titulo, ao_trocar=None):
+        super().__init__(title=titulo, sensitive=False)
+        self.itens = []
+        self.ao_trocar = ao_trocar
+        self.preenchendo = False
+        self.connect("notify::selected", self.avisar_troca)
+
+    def avisar_troca(self, *_):
+        if self.ao_trocar and not self.preenchendo:
+            self.ao_trocar()
+
+    def preencher(self, itens, atual=None):
+        self.preenchendo = True
+        self.itens = itens
+        self.set_model(Gtk.StringList.new([nome for nome, _ in itens]))
+        valores = [valor for _, valor in itens]
+        self.set_selected(valores.index(atual) if atual in valores else 0)
+        self.set_sensitive(len(itens) > 1)
+        self.preenchendo = False
+
+    def valor(self):
+        posicao = self.get_selected()
+        return self.itens[posicao][1] if posicao < len(self.itens) else None
+
+
+class JanelaDeAgente(Adw.Window):
+    """Escolhe o agente de código e como abri-lo no terminal."""
 
     def __init__(self, principal):
         super().__init__(
-            title="Abrir o opencode",
+            title="Abrir agente",
             transient_for=principal,
             modal=True,
-            default_width=560,
-            default_height=430,
+            default_width=580,
+            default_height=640,
         )
-        self.escolhas = ler_escolhas()
-        self.pasta = self.escolhas.get("pasta") or str(Path.home())
-        if not Path(self.pasta).is_dir():
-            self.pasta = str(Path.home())
-        self.modelos = []
-        self.niveis = []
+        self.salvas = ler_escolhas()
+        self.pasta = str(Path.home())
+        self.contexto = None
+        self.niveis = {}  # modelo da conta: níveis
+        self.consulta = 0  # descarta respostas de escolhas que já mudaram
 
-        self.lista_modelos = Adw.ComboRow(title="Modelo", sensitive=False)
-        self.lista_modelos.connect("notify::selected", lambda *_: self.carregar_niveis())
-        self.lista_niveis = Adw.ComboRow(title="Raciocínio", sensitive=False)
-        self.lista_permissoes = Adw.ComboRow(
-            title="Permissões", model=Gtk.StringList.new([nome for _, nome, *_ in PERMISSOES])
-        )
-        self.lista_permissoes.connect("notify::selected", lambda *_: self.explicar_permissao())
-        self.lista_permissoes.set_selected(PERMISSOES.index(achar_permissao(self.escolhas)))
-        self.explicar_permissao()
-        self.linha_pasta = Adw.ActionRow(
-            title="Pasta", subtitle=self.pasta, activatable=True, use_markup=False
-        )
+        self.lista_agentes = Lista("Agente", self.trocar_agente)
+        self.lista_origens = Lista("Modelos", self.trocar_origem)
+        self.lista_modelos = Lista("Modelo", self.trocar_modelo)
+        self.lista_niveis = Lista("Raciocínio")
+        self.lista_permissoes = Lista("Permissões", self.explicar)
+        self.lista_sessoes = Lista("Conversa", self.explicar)
+        self.linha_pasta = Adw.ActionRow(title="Pasta", activatable=True, use_markup=False)
         self.linha_pasta.add_suffix(Gtk.Image(icon_name="folder-open-symbolic"))
         self.linha_pasta.connect("activated", self.escolher_pasta)
         grupo = Adw.PreferencesGroup()
-        for linha in (self.lista_modelos, self.lista_niveis, self.lista_permissoes, self.linha_pasta):
+        for linha in (
+            self.lista_agentes,
+            self.lista_origens,
+            self.lista_modelos,
+            self.lista_niveis,
+            self.lista_permissoes,
+            self.lista_sessoes,
+            self.linha_pasta,
+        ):
             grupo.add(linha)
 
+        self.destino = Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER)
         self.botao = Gtk.Button(label="Abrir", halign=Gtk.Align.CENTER, sensitive=False)
         self.botao.add_css_class("pill")
         self.botao.add_css_class("suggested-action")
         self.botao.connect("clicked", self.abrir)
-        grupo_botao = Adw.PreferencesGroup()
-        grupo_botao.add(self.botao)
+        final = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+        final.append(self.destino)
+        final.append(self.botao)
+        grupo_final = Adw.PreferencesGroup()
+        grupo_final.add(final)
 
         pagina = Adw.PreferencesPage()
         pagina.add(grupo)
-        pagina.add(grupo_botao)
+        pagina.add(grupo_final)
         self.avisos = Adw.ToastOverlay(child=pagina)
         conteudo = Adw.ToolbarView(content=self.avisos)
         conteudo.add_top_bar(Adw.HeaderBar())
         self.set_content(conteudo)
         fechar_com_esc(self)
-        chamar_api("/api/tags", None, self.ao_listar_modelos)
 
-    def ao_listar_modelos(self, resposta, erro):
-        if erro:
-            self.avisar(f"Não foi possível listar os modelos: {erro}")
-            return
-        self.modelos = sorted(modelo["name"] for modelo in resposta.get("models") or [])
-        if not self.modelos:
-            self.avisar("Nenhum modelo instalado.")
-            return
-        self.lista_modelos.set_model(Gtk.StringList.new(self.modelos))
-        if self.escolhas.get("modelo") in self.modelos:
-            self.lista_modelos.set_selected(self.modelos.index(self.escolhas["modelo"]))
-        self.lista_modelos.set_sensitive(True)
-        self.carregar_niveis()
+        instalados = agentes.instalados()
+        if instalados:
+            nomes = [(agentes.NOMES[agente], agente) for agente in instalados]
+            self.lista_agentes.preencher(nomes, self.salvas["agente"])
+            self.trocar_agente()
+        else:
+            self.destino.set_text(f"Nenhum agente instalado ({', '.join(agentes.NOMES.values())}).")
 
-    def modelo_escolhido(self):
-        posicao = self.lista_modelos.get_selected()
-        return self.modelos[posicao] if posicao < len(self.modelos) else None
+    def opcoes(self):
+        """O que foi salvo para o agente escolhido."""
+        return self.salvas["opcoes"].get(self.lista_agentes.valor(), {})
 
-    def carregar_niveis(self):
-        modelo = self.modelo_escolhido()
+    def trocar_agente(self):
+        agente, opcoes = self.lista_agentes.valor(), self.opcoes()
+        if Path(opcoes.get("pasta") or "").is_dir() and opcoes.get("pasta"):
+            self.pasta = opcoes["pasta"]
+        self.linha_pasta.set_subtitle(self.pasta)
+        origens = [("Do Ollama (local)", "ollama")]
+        if agente in agentes.EMPRESAS:
+            origens.append((f"Da conta, na {agentes.EMPRESAS[agente]}", "conta"))
+        self.lista_origens.preencher(origens, opcoes.get("origem"))
+        sessoes = [(nome, valor) for valor, nome, _ in agentes.SESSOES[agente]]
+        self.lista_sessoes.preencher(sessoes, opcoes.get("sessao"))
+        self.mostrar_permissoes(opcoes.get("permissao"))
+        self.carregar_modelos()
+
+    def trocar_origem(self):
+        self.mostrar_permissoes(self.lista_permissoes.valor())
+        self.carregar_modelos()
+
+    def mostrar_permissoes(self, atual):
+        agente, origem = self.lista_agentes.valor(), self.lista_origens.valor()
+        permissoes = [(nome, valor) for valor, nome, _ in agentes.listar_permissoes(agente, origem)]
+        self.lista_permissoes.preencher(permissoes, atual)
+        self.explicar()
+
+    def nova_consulta(self):
+        """Bloqueia a abertura até a resposta e devolve o número que a identifica."""
+        self.consulta += 1
+        self.contexto = None
         self.botao.set_sensitive(False)
         self.lista_niveis.set_sensitive(False)
-        if not modelo:
+        self.destino.set_text("")
+        return self.consulta
+
+    def carregar_modelos(self):
+        consulta = self.nova_consulta()
+        self.lista_modelos.set_sensitive(False)
+        if self.lista_origens.valor() == "ollama":
+
+            def ao_listar(resposta, erro):
+                if consulta != self.consulta:
+                    return
+                nomes = sorted(modelo["name"] for modelo in (resposta or {}).get("models") or [])
+                if nomes:
+                    self.mostrar_modelos([(nome, nome) for nome in nomes])
+                elif erro:
+                    self.destino.set_text("O Ollama não respondeu. Inicie-o para usar os modelos locais.")
+                else:
+                    self.destino.set_text("Nenhum modelo instalado no Ollama.")
+
+            chamar_api("/api/tags", None, ao_listar)
+        elif self.lista_agentes.valor() == "claude":
+            self.mostrar_modelos_da_conta(agentes.modelos_da_conta_claude())
+        else:
+
+            def ao_consultar(_ok, saida, _erro):
+                if consulta == self.consulta:
+                    self.mostrar_modelos_da_conta(agentes.modelos_da_conta_codex(saida))
+
+            executar(["codex", "debug", "models"], ao_consultar)
+
+    def mostrar_modelos_da_conta(self, modelos):
+        self.niveis = {valor: niveis for _, valor, niveis in modelos}
+        self.mostrar_modelos([(nome, valor) for nome, valor, _ in modelos])
+
+    def mostrar_modelos(self, itens):
+        self.lista_modelos.preencher(itens, self.opcoes().get("modelo"))
+        self.trocar_modelo()
+
+    def trocar_modelo(self):
+        consulta = self.nova_consulta()
+        agente, modelo = self.lista_agentes.valor(), self.lista_modelos.valor()
+        if self.lista_origens.valor() == "conta":
+            self.mostrar_niveis(self.niveis[modelo])
             return
 
-        def concluir(resposta, _erro):
-            if modelo != self.modelo_escolhido():
-                return  # a pessoa já trocou de modelo
-            self.niveis = listar_niveis(resposta or {})
-            self.lista_niveis.set_model(Gtk.StringList.new([nome for nome, _ in self.niveis]))
-            valores = [valor for _, valor in self.niveis]
-            nivel = self.escolhas.get("nivel")
-            if nivel in valores:
-                self.lista_niveis.set_selected(valores.index(nivel))
-            self.lista_niveis.set_sensitive(len(self.niveis) > 1)
-            self.botao.set_sensitive(True)
+        def ao_detalhar(resposta, _erro):
+            if consulta == self.consulta:
+                self.contexto = agentes.contexto_do_ollama(resposta or {})
+                self.mostrar_niveis(agentes.niveis_do_ollama(resposta or {}, agente))
 
-        chamar_api("/api/show", {"model": modelo}, concluir)
+        chamar_api("/api/show", {"model": modelo}, ao_detalhar)
 
-    def explicar_permissao(self):
-        self.lista_permissoes.set_subtitle(PERMISSOES[self.lista_permissoes.get_selected()][2])
+    def mostrar_niveis(self, niveis):
+        agente, origem = self.lista_agentes.valor(), self.lista_origens.valor()
+        self.lista_niveis.preencher(niveis, self.opcoes().get("nivel"))
+        self.destino.set_text(agentes.avisar_destino(agente, origem, self.contexto))
+        self.botao.set_sensitive(True)
+
+    def explicar(self):
+        agente = self.lista_agentes.valor()
+        for lista, textos in (
+            (self.lista_permissoes, agentes.PERMISSOES[agente]),
+            (self.lista_sessoes, agentes.SESSOES[agente]),
+        ):
+            explicacao = next((texto for valor, _, texto in textos if valor == lista.valor()), "")
+            lista.set_subtitle(explicacao)
 
     def escolher_pasta(self, _linha):
         dialogo = Gtk.FileDialog(
@@ -550,20 +584,25 @@ class JanelaDoOpencode(Adw.Window):
             self.linha_pasta.set_subtitle(pasta)
 
     def abrir(self, _botao):
-        nivel = self.niveis[self.lista_niveis.get_selected()][1]
-        escolhas = {
-            "modelo": self.modelo_escolhido(),
-            "nivel": nivel,
-            "permissao": PERMISSOES[self.lista_permissoes.get_selected()][0],
+        agente = self.lista_agentes.valor()
+        opcoes = {
+            "origem": self.lista_origens.valor(),
+            "modelo": self.lista_modelos.valor(),
+            "nivel": self.lista_niveis.valor(),
+            "contexto": self.contexto,
+            "permissao": self.lista_permissoes.valor(),
+            "sessao": self.lista_sessoes.valor(),
             "pasta": self.pasta,
         }
+        self.salvas["agente"] = agente
+        self.salvas["opcoes"][agente] = opcoes
         try:
             ESCOLHAS.parent.mkdir(parents=True, exist_ok=True)
-            ESCOLHAS.write_text(json.dumps(escolhas, ensure_ascii=False, indent=2) + "\n")
+            ESCOLHAS.write_text(json.dumps(self.salvas, ensure_ascii=False, indent=2) + "\n")
         except OSError as falha:
             self.avisar(f"Não foi possível salvar as escolhas: {falha}")
             return
-        erro = abrir_terminal(self.pasta)
+        erro = abrir_terminal({**opcoes, "agente": agente})
         if erro:
             self.avisar(erro)
         else:
@@ -609,11 +648,10 @@ class Janela(Adw.ApplicationWindow):
         self.linha_modelos.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
         self.linha_modelos.connect("activated", lambda _linha: JanelaDeModelos(self).present())
 
-        self.linha_opencode = Adw.ActionRow(
-            title="Abrir o opencode", activatable=True, sensitive=False
-        )
-        self.linha_opencode.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
-        self.linha_opencode.connect("activated", lambda _linha: JanelaDoOpencode(self).present())
+        # Sempre disponível: com o modelo da conta, o agente não depende do Ollama.
+        self.linha_agente = Adw.ActionRow(title="Abrir agente", activatable=True)
+        self.linha_agente.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
+        self.linha_agente.connect("activated", lambda _linha: JanelaDeAgente(self).present())
 
         self.gpu = achar_gpu()
         self.barra_carga = Gtk.ProgressBar(valign=Gtk.Align.CENTER, width_request=120)
@@ -630,7 +668,7 @@ class Janela(Adw.ApplicationWindow):
         grupo_servico.add(self.chave)
         grupo_servico.add(self.linha_modelos)
         grupo_servico.add(self.linha_logs)
-        grupo_servico.add(self.linha_opencode)
+        grupo_servico.add(self.linha_agente)
 
         self.grupo = Adw.PreferencesGroup(title="Modelos na memória", visible=False)
 
@@ -783,7 +821,6 @@ class Janela(Adw.ApplicationWindow):
         self.botao_reiniciar.set_visible(estado in ("active", "reiniciando"))
         self.botao_reiniciar.set_sensitive(not self.ocupado)
         self.linha_modelos.set_sensitive(estado == "active" and not self.ocupado)
-        self.linha_opencode.set_sensitive(estado == "active" and not self.ocupado)
         if self.ocupado:
             self.chave.set_sensitive(False)
 
@@ -845,11 +882,11 @@ class Aplicativo(Adw.Application):
 
 
 if __name__ == "__main__":
-    if "--entrar-no-opencode" in sys.argv:
-        entrar_no_opencode()
-    # Ação do ícone no menu: repete a última escolha. Sem escolha ou com erro, abre a janela.
-    ultima = ler_escolhas() if "--opencode" in sys.argv else {}
-    if ultima.get("modelo") and not abrir_terminal(ultima.get("pasta") or str(Path.home())):
+    agentes.completar_path()
+    if "--entrar-no-agente" in sys.argv:
+        entrar_no_agente()
+    # Ação do ícone no menu: repete a última abertura. Sem escolha ou com erro, abre a janela.
+    ultima = ultima_abertura() if "--agente" in sys.argv else None
+    if ultima and not abrir_terminal(ultima):
         sys.exit()
-    sys.argv = sys.argv[:1]
-    sys.exit(Aplicativo().run(sys.argv))
+    sys.exit(Aplicativo().run(sys.argv[:1]))

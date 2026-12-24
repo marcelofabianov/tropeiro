@@ -13,6 +13,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import agentes  # noqa: E402, F401
 import ollama_monitor as m  # noqa: E402
 from gi.repository import GLib, Gtk  # noqa: E402
 
@@ -34,10 +35,14 @@ I = [
 ]
 DETALHES = {
     "pequeno:1b": dict(capabilities=["completion"]),
-    "mimo-code:latest": dict(capabilities=["thinking"], thinking=dict(values=[False, True], default=True)),
+    "mimo-code:latest": dict(
+        capabilities=["thinking"],
+        thinking=dict(values=[False, True], default=True),
+        parameters="num_ctx                        65536\ntemperature 0.6",
+    ),
     "x<b>&y": dict(capabilities=["thinking"], thinking=dict(values=["low", True, "high", "max"])),
 }
-pedidos, apagados, conversas = [], [], []
+pedidos, apagados, conversas, externos = [], [], [], []
 ferramentas_em = {}  # modelo: pasta onde o modelo falso tenta executar um comando e gravar
 
 
@@ -59,6 +64,33 @@ def pedir_ferramenta(dados):
     return {"role": "assistant", "tool_calls": [chamada]}, "tool_calls"
 
 
+def resposta_do_claude(modelo):
+    """Um "ok" no formato da API de mensagens da Anthropic, que o Ollama também atende."""
+    uso = dict(input_tokens=5, output_tokens=1)
+    mensagem = dict(id="m", type="message", role="assistant", model=modelo, content=[], usage=uso)
+    return [
+        ("message_start", dict(message=dict(mensagem, stop_reason=None, stop_sequence=None))),
+        ("content_block_start", dict(index=0, content_block=dict(type="text", text=""))),
+        ("content_block_delta", dict(index=0, delta=dict(type="text_delta", text="ok"))),
+        ("content_block_stop", dict(index=0)),
+        ("message_delta", dict(delta=dict(stop_reason="end_turn", stop_sequence=None), usage=uso)),
+        ("message_stop", {}),
+    ]
+
+
+def resposta_do_codex(modelo):
+    """O mesmo "ok" no formato da API de respostas da OpenAI."""
+    texto = [dict(type="output_text", text="ok", annotations=[])]
+    item = dict(id="i", type="message", role="assistant", status="completed", content=texto)
+    uso = dict(input_tokens=5, output_tokens=1, total_tokens=6)
+    resposta = dict(id="r", object="response", model=modelo, output=[item], status="completed", usage=uso)
+    return [
+        ("response.created", dict(response=dict(resposta, status="in_progress", output=[]))),
+        ("response.output_item.done", dict(output_index=0, item=item)),
+        ("response.completed", dict(response=resposta)),
+    ]
+
+
 class ApiFalsa(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
@@ -71,6 +103,21 @@ class ApiFalsa(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(corpo)))
         self.end_headers()
         self.wfile.write(corpo)
+
+    def do_CONNECT(self):
+        """Como proxy dos agentes, barra e anota o que iria para a internet."""
+        externos.append(self.path)
+        self.close_connection = True
+
+    def do_HEAD(self):
+        self.responder(200, b"")
+
+    def transmitir(self, eventos):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.end_headers()
+        for tipo, evento in eventos:
+            self.wfile.write(f"event: {tipo}\ndata: {json.dumps(dict(type=tipo, **evento))}\n\n".encode())
 
     def do_GET(self):
         lista = I if self.path == "/api/tags" else M
@@ -88,6 +135,14 @@ class ApiFalsa(BaseHTTPRequestHandler):
             self.send_header("Content-Type", "text/event-stream")
             self.end_headers()
             self.wfile.write("".join([*eventos, "data: [DONE]\n\n"]).encode())
+            return
+        if self.path.startswith("/v1/messages"):
+            conversas.append(dados)
+            self.transmitir(resposta_do_claude(dados["model"]))
+            return
+        if self.path == "/v1/responses":
+            conversas.append(dados)
+            self.transmitir(resposta_do_codex(dados["model"]))
             return
         if self.path == "/api/show":
             self.responder(200, json.dumps(DETALHES.get(dados["model"], {})).encode())
@@ -171,7 +226,7 @@ m.API = f"http://127.0.0.1:{srv.server_port}"
 m.SYSTEMCTL = ["systemctl", "--user"]
 m.JOURNALCTL = ["journalctl", "--user"]
 m.SERVICO = f"ollama-monitor-teste-{Path(sys.argv[0]).stem}.service"
-m.ESCOLHAS = Path(temporaria.name) / "ollama-monitor" / "opencode.json"
+m.ESCOLHAS = Path(temporaria.name) / "ollama-monitor" / "agente.json"
 app = m.Aplicativo()
 app.set_application_id(None)
 app.register(None)

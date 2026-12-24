@@ -15,7 +15,7 @@ Para aprender a usar, veja o **[guia com imagens](GUIA.md)**.
 - **Disco:** lista os modelos instalados e apaga os que você não usa mais.
 - **GPU:** mostra a carga e a memória da placa de vídeo, atualizadas a cada 2 segundos.
 - **Logs:** abre as últimas linhas do log do serviço.
-- **opencode:** abre o [opencode](https://opencode.ai) no terminal com o modelo, o nível de raciocínio, as permissões e a pasta que você escolher.
+- **Agentes de código:** abre o [opencode](https://opencode.ai), o [Claude Code](https://code.claude.com) ou o [Codex](https://github.com/openai/codex) no terminal, com o modelo, o esforço, as permissões e a pasta que você escolher. O Claude Code e o Codex usam modelos do Ollama ou da sua conta.
 
 Antes de interromper uma resposta ou apagar um modelo, ele pede confirmação.
 
@@ -24,15 +24,15 @@ Antes de interromper uma resposta ou apagar um modelo, ele pede confirmação.
 - Linux com systemd e o Ollama instalado como serviço do sistema (`ollama.service`), na porta padrão (11434)
 - Python 3.11 ou mais novo, PyGObject, GTK 4 e libadwaita 1.5 ou mais nova
 - Para ver o uso da GPU: placa AMD com o driver `amdgpu`. Sem ela, essa parte não aparece
-- Para o atalho do opencode: o opencode e um destes terminais: Tilix, Ghostty ou Ptyxis
+- Para abrir agentes: ao menos um deles instalado e um destes terminais: Tilix, Ghostty ou Ptyxis
 
 Foi desenvolvido e testado no Fedora 42 com GNOME.
 
 ## Como abrir
 
 ```bash
-./ollama_monitor.py             # abre a janela
-./ollama_monitor.py --opencode  # abre o opencode com a última escolha
+./ollama_monitor.py           # abre a janela
+./ollama_monitor.py --agente  # repete a última abertura de agente
 ```
 
 Para ter o aplicativo no menu do GNOME, crie `~/.local/share/applications/io.github.marcelofabianov.OllamaMonitor.desktop` com o conteúdo abaixo, trocando `/caminho` pela pasta do projeto:
@@ -46,16 +46,16 @@ Exec=/usr/bin/python3 /caminho/ollama_monitor.py
 Icon=/caminho/icone.svg
 Terminal=false
 Categories=Utility;
-Actions=opencode;
+Actions=agente;
 
-[Desktop Action opencode]
-Name=Abrir o opencode
-Exec=/usr/bin/python3 /caminho/ollama_monitor.py --opencode
+[Desktop Action agente]
+Name=Abrir o último agente
+Exec=/usr/bin/python3 /caminho/ollama_monitor.py --agente
 ```
 
 ## Como funciona
 
-O aplicativo é um único arquivo, `ollama_monitor.py`. Ele não abre porta nem roda em segundo plano.
+A janela fica em `ollama_monitor.py`, e o comando de cada agente é montado em `agentes.py`. O aplicativo não abre porta nem roda em segundo plano.
 
 | Parte | De onde vem |
 |---|---|
@@ -64,7 +64,7 @@ O aplicativo é um único arquivo, `ollama_monitor.py`. Ele não abre porta nem 
 | GPU | Arquivos do kernel em `/sys/class/drm` |
 | Logs | `journalctl` |
 
-As escolhas do opencode ficam em `~/.config/ollama-monitor/opencode.json`. O seu `opencode.json` não é alterado.
+As escolhas dos agentes ficam em `~/.config/ollama-monitor/agente.json`. As configurações do opencode, do Claude Code e do Codex não são alteradas.
 
 ## Desenvolvimento
 
@@ -73,6 +73,6 @@ testes/rodar.sh                    # roda todos os testes
 python3 -B docs/gerar_imagens.py   # refaz as imagens do guia
 ```
 
-Os testes usam serviços temporários do usuário e uma API falsa. Do Ollama real, só leem o estado, os modelos e os logs. Janelas aparecem na tela por alguns segundos.
+Os testes usam serviços temporários do usuário e uma API falsa. Os agentes instalados rodam com configuração isolada e sem usar a sua conta. Do Ollama real, só leem o estado, os modelos e os logs. Janelas aparecem na tela por alguns segundos.
 
 O histórico das funcionalidades está em [ONDAS.md](ONDAS.md).
