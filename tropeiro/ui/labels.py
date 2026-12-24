@@ -1,5 +1,7 @@
 """Texts of the screen for each value of the domain."""
 
+from collections.abc import Iterable
+
 from tropeiro.domain import reasoning
 from tropeiro.domain.agent import Agent, Origin, Permission, Session
 from tropeiro.domain.fitness import BestFit, Fitness, Hardware
@@ -134,6 +136,10 @@ def explain_fitness(hardware: Hardware | None) -> str:
     gpu = f"GPU de {format_size(hardware.vram_bytes)}" if hardware.vram_bytes else "sem GPU compatível"
     grades = ", ".join(f"{fitness.value} {name}" for fitness, name in FITNESS.items())
     return f"Nota estimada para {gpu} e {format_size(hardware.ram_bytes)} de memória: {grades}."
+
+
+def describe_capabilities(capabilities: Iterable[str]) -> str:
+    return ", ".join(CAPABILITIES.get(item, item) for item in capabilities)
 
 
 def translate_inputs(inputs: str) -> str:

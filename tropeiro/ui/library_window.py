@@ -13,7 +13,7 @@ from tropeiro.infrastructure.model_downloads import ModelDownloads
 from tropeiro.infrastructure.ollama_api import OllamaApi
 from tropeiro.ui.downloads_group import DownloadsGroup
 from tropeiro.ui.formatting import format_count
-from tropeiro.ui.labels import CAPABILITIES, describe_best_fit, explain_fitness
+from tropeiro.ui.labels import describe_best_fit, describe_capabilities, explain_fitness
 from tropeiro.ui.tables import TableRow, text_column, widget_column
 from tropeiro.ui.variants_window import VariantsWindow
 from tropeiro.ui.widgets import close_on_escape, show_toast, with_header
@@ -121,7 +121,7 @@ class LibraryWindow(Adw.Window):
 
     @staticmethod
     def _describe_capabilities(model: CatalogModel) -> str:
-        return ", ".join(CAPABILITIES.get(item, item) for item in model.capabilities)
+        return describe_capabilities(model.capabilities)
 
     def _create_star(self, button: Gtk.Button) -> None:
         button.add_css_class("flat")
@@ -147,7 +147,7 @@ class LibraryWindow(Adw.Window):
     def _is_shown(self, model: CatalogModel) -> bool:
         if self.favorites_button.get_active() and model.name not in self.favorites:
             return False
-        return model.matches(self.search.get_text())
+        return model.matches(self.search.get_text(), self._describe_capabilities(model))
 
     def _filter_changed(self) -> None:
         self._filter.changed(Gtk.FilterChange.DIFFERENT)

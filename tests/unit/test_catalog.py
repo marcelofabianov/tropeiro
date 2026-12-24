@@ -7,7 +7,7 @@ from tropeiro.domain.catalog import CatalogModel, DownloadProgress, ModelVariant
 from tropeiro.infrastructure.library_site import LibraryChangedError, parse_models, parse_variants
 from tropeiro.infrastructure.model_downloads import DownloadError, ProgressReader
 from tropeiro.ui.formatting import describe_download, format_count
-from tropeiro.ui.labels import translate_inputs
+from tropeiro.ui.labels import describe_capabilities, translate_inputs
 
 pytestmark = pytest.mark.unit
 
@@ -38,6 +38,15 @@ def test_a_new_format_is_an_error_and_not_an_empty_list(parse):
 )
 def test_search(search, found):
     assert CatalogModel("tiny", "Small and fast", (), ("tools",)).matches(search) is found
+
+
+@pytest.mark.parametrize(
+    ("search", "found"),
+    [("raciocínio", True), ("RACIOCINIO tiny", True), ("thinking", True), ("imagens", False)],
+)
+def test_search_by_the_name_on_the_screen_with_or_without_accents(search, found):
+    model = CatalogModel("tiny", "Small", (), ("thinking",))
+    assert model.matches(search, describe_capabilities(model.capabilities)) is found
 
 
 def test_progress_adds_up_the_files():

@@ -75,7 +75,7 @@ O Ollama precisa estar ligado para instalar. Para ver a lista, não.
 
 ### Encontrar um modelo
 
-- **Busca:** procura no nome, na descrição e nos recursos, que na busca ficam em inglês (`tools`, `vision`). A descrição, também em inglês, aparece ao passar o mouse no nome.
+- **Busca:** procura no nome, na descrição e nos recursos, com ou sem acentos: `raciocinio` encontra os modelos com raciocínio. A descrição, em inglês, aparece ao passar o mouse no nome.
 - **Ordenar:** clique em **Modelo**, **Nota** ou **Downloads** no topo da tabela.
 - **Favoritos:** clique na estrela. **Só favoritos** filtra a lista, e a escolha fica salva.
 - **Lista:** é atualizada uma vez por dia. A seta circular atualiza na hora. Sem internet, aparece a última lista salva, mas as versões não abrem.
