@@ -10,7 +10,7 @@ from tropeiro.infrastructure.agent_launcher import (
     installed_agents,
     open_in_terminal,
 )
-from tropeiro.infrastructure.choice_store import ChoiceStore
+from tropeiro.infrastructure.choice_store import ChoiceStore, decode_choice
 from tropeiro.infrastructure.database import open_database
 from tropeiro.infrastructure.ollama_api import DEFAULT_URL
 from tropeiro.infrastructure.profile_store import ProfileStore
@@ -25,14 +25,18 @@ INSTALL_SHORTCUT_FLAG = "--install-shortcut"
 def main(arguments: list[str]) -> int:
     extend_path()
     if ENTER_AGENT_FLAG in arguments:
-        return enter_agent()
+        return enter_agent(values_after(ENTER_AGENT_FLAG, arguments))
     if OPEN_LAST_AGENT_FLAG in arguments and open_last_agent():
         return 0
     if INSTALL_SHORTCUT_FLAG in arguments:
         return install_shortcut()
-    if OPEN_PROFILE_FLAG in arguments and open_profile(arguments[arguments.index(OPEN_PROFILE_FLAG) + 1 :]):
+    if OPEN_PROFILE_FLAG in arguments and open_profile(values_after(OPEN_PROFILE_FLAG, arguments)):
         return 0
     return Application().run([])
+
+
+def values_after(flag: str, arguments: list[str]) -> list[str]:
+    return arguments[arguments.index(flag) + 1 :]
 
 
 def install_shortcut() -> int:
@@ -48,7 +52,7 @@ def open_profile(values: list[str]) -> bool:
     profile = ProfileStore(database).find(int(values[0])) if values and values[0].isdecimal() else None
     if not profile:
         return False
-    ChoiceStore(database).save(profile.choice)  # the terminal reads it from there
+    ChoiceStore(database).save(profile.choice)  # it becomes the last launch
     return open_in_terminal(profile.choice) is None
 
 
@@ -58,9 +62,9 @@ def open_last_agent() -> bool:
     return choice is not None and open_in_terminal(choice) is None
 
 
-def enter_agent() -> int:
+def enter_agent(values: list[str]) -> int:
     """Runs inside the terminal and only returns on failure."""
-    choice = ChoiceStore(open_database()).load().last
+    choice = decode_choice(values[0]) if values else None
     if not choice or choice.agent not in installed_agents():
         print("Escolha o agente no Tropeiro e confira se ele está instalado.", file=sys.stderr)
         return 1

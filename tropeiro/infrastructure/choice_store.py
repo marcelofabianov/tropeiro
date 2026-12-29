@@ -1,6 +1,8 @@
 """Keeps the last choice made for each agent."""
 
+import json
 import sqlite3
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field, fields
 
 from tropeiro.domain.agent import Agent, Origin, Permission, Session
@@ -37,7 +39,18 @@ class ChoiceStore:
             self._database.execute(_SAVE, asdict(choice))
 
 
-def parse_choice(row: sqlite3.Row) -> LaunchChoice | None:
+def encode_choice(choice: LaunchChoice) -> str:
+    return json.dumps(asdict(choice))
+
+
+def decode_choice(text: str) -> LaunchChoice | None:
+    try:
+        return parse_choice(json.loads(text))
+    except (ValueError, KeyError, TypeError):
+        return None
+
+
+def parse_choice(row: sqlite3.Row | Mapping) -> LaunchChoice | None:
     """A choice that this version does not accept is ignored: the user just chooses again."""
     try:
         typed = {

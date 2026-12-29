@@ -10,6 +10,10 @@ Antes da 1.0.0, o que seria uma versão maior sobe a menor. Cada mudança entra 
 
 ## [Não lançado]
 
+### Corrigido
+
+- **Abrir dois agentes em seguida:** cada terminal abre a escolha com que foi criado. Antes, os dois podiam abrir a segunda, e um perfil local acabava na nuvem.
+
 ## [0.2.0] - 2026-12-24
 
 ### Novo
