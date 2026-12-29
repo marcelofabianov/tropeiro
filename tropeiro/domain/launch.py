@@ -9,6 +9,7 @@ from tropeiro.domain.agent import (
     Origin,
     Permission,
     Session,
+    accepts_worktree,
     extra_directory_permissions_for,
     origins_for,
     permissions_for,
@@ -29,6 +30,8 @@ _CLAUDE_MODES = {
 }
 _CLAUDE_SESSIONS = {Session.CONTINUE: ("--continue",), Session.PICK: ("--resume",)}
 _CLAUDE_MODEL_ALIASES = ("FABLE", "OPUS", "SONNET", "HAIKU")
+# By default the copy would start from the main branch of the remote.
+_CLAUDE_WORKTREE = ("--worktree", "--settings", json.dumps({"worktree": {"baseRef": "head"}}))
 _CODEX_SESSIONS = {Session.CONTINUE: ("resume", "--last"), Session.PICK: ("resume",)}
 _CODEX_SANDBOX = {
     Permission.READ_ONLY: ("--sandbox", "read-only", "--ask-for-approval", "on-request"),
@@ -52,6 +55,7 @@ class LaunchChoice:
     session: Session = Session.NEW
     context_tokens: int | None = None
     extra_directories: tuple[str, ...] = ()
+    worktree: bool = False  # work on a copy made by Git
 
     def __post_init__(self) -> None:
         if self.origin not in origins_for(self.agent):
@@ -64,6 +68,8 @@ class LaunchChoice:
             raise InvalidChoiceError(f"{self.agent} does not accept {self.session}")
         if self.extra_directories and self.permission not in extra_directory_permissions_for(self.agent):
             raise InvalidChoiceError(f"{self.agent} does not accept other folders with {self.permission}")
+        if self.worktree and not accepts_worktree(self.agent, self.session):
+            raise InvalidChoiceError(f"{self.agent} does not accept a worktree with {self.session}")
 
     @property
     def effort_value(self) -> str | None:
@@ -129,7 +135,7 @@ def _opencode_config(choice: LaunchChoice, api_url: str) -> dict:
 
 
 def _plan_claude(choice: LaunchChoice, api_url: str) -> LaunchPlan:
-    command = ["claude"]
+    command = ["claude", *(_CLAUDE_WORKTREE if choice.worktree else ())]
     if choice.model:
         command += ["--model", choice.model]
     if choice.effort_value in reasoning.CLAUDE_EFFORTS:
@@ -166,6 +172,8 @@ def _claude_local_env(choice: LaunchChoice, api_url: str) -> dict[str, str]:
 
 def _plan_codex(choice: LaunchChoice, api_url: str) -> LaunchPlan:
     command = ["codex", *_CODEX_SESSIONS.get(choice.session, ())]
+    if choice.worktree:
+        command.append("--worktree")
     env = {}
     if choice.origin is Origin.OLLAMA:
         # The background server of Codex would not see the options of this launch.

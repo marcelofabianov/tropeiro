@@ -54,6 +54,10 @@ _MIGRATIONS = (  # never change one that was released: add another
     ALTER TABLE agent_choice ADD COLUMN extra_directories TEXT NOT NULL DEFAULT '[]';
     ALTER TABLE profile ADD COLUMN extra_directories TEXT NOT NULL DEFAULT '[]';
     """,
+    """
+    ALTER TABLE agent_choice ADD COLUMN worktree INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE profile ADD COLUMN worktree INTEGER NOT NULL DEFAULT 0;
+    """,
 )
 
 

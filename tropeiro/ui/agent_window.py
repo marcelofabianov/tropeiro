@@ -10,6 +10,8 @@ from gi.repository import Adw, Gio, GLib, Gtk
 from tropeiro.domain.agent import (
     Agent,
     Origin,
+    Session,
+    accepts_worktree,
     extra_directory_permissions_for,
     origins_for,
     permissions_for,
@@ -18,7 +20,7 @@ from tropeiro.domain.agent import (
 from tropeiro.domain.launch import LaunchChoice
 from tropeiro.domain.model import InstalledModel, ModelDetails
 from tropeiro.domain.reasoning import CLAUDE_ACCOUNT_MODELS, AccountModel, Efforts, ollama_efforts
-from tropeiro.infrastructure.agent_launcher import installed_agents, open_in_terminal
+from tropeiro.infrastructure.agent_launcher import installed_agents, is_in_git, open_in_terminal
 from tropeiro.infrastructure.choice_store import ChoiceStore
 from tropeiro.infrastructure.codex_catalog import list_codex_models
 from tropeiro.infrastructure.ollama_api import OllamaApi
@@ -72,6 +74,7 @@ class AgentWindow(Adw.Window):
         self.directory_row.add_suffix(Gtk.Image(icon_name="folder-open-symbolic"))
         self.directory_row.connect("activated", self._pick_directory)
         self.extra = ExtraDirectoriesRow(self._pick_extra_directory, self._show_destination)
+        self.worktree = Adw.SwitchRow(title="Cópia separada (worktree)")
 
     def _create_buttons(self) -> None:
         self.save_button = Gtk.Button(label="Salvar como perfil", sensitive=False)
@@ -85,22 +88,28 @@ class AgentWindow(Adw.Window):
     def _build(self) -> None:
         choices = Adw.PreferencesGroup()
         choice_rows = (self.agents, self.origins, self.models, self.efforts, self.permissions, self.sessions)
-        for row in (*choice_rows, self.directory_row, self.extra):
+        for row in (*choice_rows, self.directory_row, self.extra, self.worktree):
             choices.add(row)
-        footer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=_SPACING)
+        footer = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=_SPACING,
+            margin_top=_SPACING,
+            margin_bottom=_SPACING,
+            margin_start=_SPACING,
+            margin_end=_SPACING,
+        )
         self.destination = Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER)
         footer.append(self.destination)
         buttons = Gtk.Box(spacing=_BUTTON_SPACING, halign=Gtk.Align.CENTER)
         buttons.append(self.save_button)
         buttons.append(self.open_button)
         footer.append(buttons)
-        footer_group = Adw.PreferencesGroup()
-        footer_group.add(footer)
         page = Adw.PreferencesPage()
         page.add(choices)
-        page.add(footer_group)
         self.toasts = Adw.ToastOverlay(child=page)
-        self.set_content(with_header(self.toasts))
+        view = with_header(self.toasts)
+        view.add_bottom_bar(footer)  # where the content goes must be visible without scrolling
+        self.set_content(view)
         close_on_escape(self)
 
     @property
@@ -123,6 +132,7 @@ class AgentWindow(Adw.Window):
         self._show_directory(previous.directory if has_previous else self.directory)
         extra = previous.extra_directories if previous else ()
         self.extra.fill([directory for directory in extra if Path(directory).is_dir()])
+        self.worktree.set_active(bool(previous and previous.worktree))
         origins = [(labels.name_origin(agent, origin), origin) for origin in origins_for(agent)]
         self.origins.fill(origins, previous and previous.origin)
         sessions = [(labels.describe_session(agent, item)[0], item) for item in sessions_for(agent)]
@@ -148,7 +158,14 @@ class AgentWindow(Adw.Window):
         self.extra.set_visible(bool(accepted))
         self.extra.set_sensitive(self.permissions.value in accepted)
         self.extra.set_subtitle(labels.describe_extra_directories(agent, self.permissions.value))
+        self._show_worktree()
         self._show_destination()
+
+    def _show_worktree(self) -> None:
+        agent, session, in_git = self.agents.value, self.sessions.value, is_in_git(self.directory)
+        self.worktree.set_visible(accepts_worktree(agent, Session.NEW))
+        self.worktree.set_sensitive(in_git and accepts_worktree(agent, session))
+        self.worktree.set_subtitle(labels.describe_worktree(agent, session, in_git))
 
     def _start_query(self) -> int:
         """Blocks opening until the answer arrives and returns the number that identifies it."""
@@ -252,6 +269,7 @@ class AgentWindow(Adw.Window):
     def _show_directory(self, directory: str) -> None:
         self.directory = directory
         self.directory_row.set_subtitle(directory)
+        self._show_worktree()
 
     def _ask_profile_name(self, _button: Gtk.Button) -> None:
         existing = [profile.name for profile in self._profiles.load()]
@@ -277,6 +295,7 @@ class AgentWindow(Adw.Window):
             session=self.sessions.value,
             context_tokens=self._context_tokens,
             extra_directories=self._extra_directories,
+            worktree=self.worktree.get_active() and self.worktree.get_sensitive(),
         )
 
     def _open(self, _button: Gtk.Button) -> None:

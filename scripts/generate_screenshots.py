@@ -159,6 +159,7 @@ def capture_library(window: MainWindow) -> None:
 
 def capture_agents(window: MainWindow) -> None:
     agent_window.installed_agents = lambda: list(Agent)
+    agent_window.is_in_git = lambda _folder: True
     window.backend.choices.load_recent_directories = lambda: [FOLDER, API]
     window.agent_row.emit("activated")
     agents = find_window(agent_window.AgentWindow)

@@ -57,11 +57,11 @@ Cada onda é entregue e testada antes de a próxima começar.
 - [x] Salvar combinações com nome e abri-las pela janela principal
 - [x] Abrir um perfil pelo botão direito no ícone
 
-## Onda 8: extras
+## Onda 8: extras (pronta)
 
 - [x] Pastas recentes
 - [x] Pastas adicionais
-- [ ] Worktree do Git
+- [x] Worktree do Git
 
 ## Fora do escopo
 

@@ -191,6 +191,24 @@ O Claude Code e o Codex podem usar outras pastas além da do projeto, como a de 
 - **Codex:** só funciona com **Gravar na pasta** ou **Gravar sem perguntar**, porque ele não abre com pastas em que não pode gravar.
 - **opencode:** não tem essa opção. Ele já acessa outras pastas sem perguntar, a não ser que o seu `opencode.json` diga o contrário. Informe o caminho na conversa.
 
+### Cópia separada (worktree)
+
+Com a opção ligada, o Claude Code ou o Codex trabalha em uma cópia do projeto, criada pelo Git, e não mexe nos arquivos que você está editando. Só vale para uma conversa nova em uma pasta com Git.
+
+A cópia parte do último commit da sua branch. **O que você ainda não salvou em um commit não vai para ela.**
+
+| | Claude Code | Codex |
+|---|---|---|
+| Onde fica | `.claude/worktrees/`, dentro do projeto | `~/.codex/worktrees/` |
+| Branch | Nova, com o nome `worktree-` e mais algumas palavras | Nenhuma: crie uma antes de fazer commits |
+| Ao sair | Se houver mudanças, pergunta se mantém a cópia. Se você mandar remover, o trabalho dela é apagado | A cópia continua lá |
+
+- **Primeira vez com o Claude Code em um projeto:** abra-o uma vez sem a cópia e aceite confiar na pasta. Sem isso, ele termina com erro, e o terminal fica aberto para você ler o motivo.
+- **`.claude/` aparece como arquivo novo no Git:** adicione `.claude/worktrees/` ao `.gitignore`.
+- **Apagar uma cópia:** no terminal, na pasta do projeto, `git worktree list` mostra todas, e `git worktree remove caminho` apaga uma. O Tropeiro nunca apaga.
+
+O opencode não tem essa opção.
+
 ### Repetir a última abertura
 
 As escolhas de cada agente ficam salvas. Para repetir a última sem abrir a janela, clique com o botão direito no ícone do aplicativo e escolha **Abrir o último agente**. Se algo impedir, como uma pasta apagada, a janela principal se abre.
@@ -246,4 +264,5 @@ O Tropeiro acessa a internet só para ler a lista de modelos em `ollama.com`. Qu
 | Os perfis não aparecem no botão direito | Rode `make install` na pasta do projeto |
 | "Nenhum terminal encontrado" | Instale o Tilix, o Ghostty ou o Ptyxis |
 | "A pasta não existe mais" | Escolha outra pasta em **Abrir agente** |
+| "A cópia separada precisa de uma pasta com Git" | Escolha uma pasta com Git ou desligue a **Cópia separada** |
 | "Uma das pastas adicionais não existe mais" | Abra **Abrir agente**, que já tira da lista as que sumiram, e salve o perfil de novo |
