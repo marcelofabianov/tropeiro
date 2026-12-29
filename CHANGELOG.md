@@ -10,6 +10,8 @@ Antes da 1.0.0, o que seria uma versão maior sobe a menor. Cada mudança entra 
 
 ## [Não lançado]
 
+## [1.0.0] - 2026-12-29
+
 ### Novo
 
 - **Pastas recentes:** em **Abrir agente**, um botão na linha **Pasta** mostra as 5 últimas pastas usadas, para escolher sem procurar.
@@ -50,7 +52,8 @@ Primeira versão.
 - **Dados salvos:** favoritos, configurações e escolhas de cada agente ficam em um banco SQLite, em `~/.local/share/tropeiro/tropeiro.db`.
 - **Atalho no menu do GNOME:** criado por `make install`.
 
-[Não lançado]: https://github.com/marcelofabianov/tropeiro/compare/v0.2.1...develop
+[Não lançado]: https://github.com/marcelofabianov/tropeiro/compare/v1.0.0...develop
+[1.0.0]: https://github.com/marcelofabianov/tropeiro/compare/v0.2.1...v1.0.0
 [0.2.1]: https://github.com/marcelofabianov/tropeiro/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/marcelofabianov/tropeiro/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/marcelofabianov/tropeiro/releases/tag/v0.1.0
