@@ -3,7 +3,13 @@
 from collections.abc import Iterable, Sequence
 
 from tropeiro.domain import reasoning
-from tropeiro.domain.agent import Agent, Origin, Permission, Session
+from tropeiro.domain.agent import (
+    Agent,
+    Origin,
+    Permission,
+    Session,
+    extra_directory_permissions_for,
+)
 from tropeiro.domain.fitness import BestFit, Fitness, Hardware
 from tropeiro.domain.launch import LaunchChoice, has_enough_context
 from tropeiro.domain.profile import Profile
@@ -86,10 +92,13 @@ _PERMISSIONS = {  # (name, explanation)
     Agent.CODEX: {
         Permission.DEFAULT: _DEFAULT_PERMISSION,
         Permission.READ_ONLY: ("Somente leitura", "Lê o projeto. Para alterar algo, precisa pedir."),
-        Permission.WORKSPACE: ("Gravar na pasta", "Edita só dentro da pasta e pede para sair dela."),
+        Permission.WORKSPACE: (
+            "Gravar na pasta",
+            "Edita só dentro das pastas escolhidas e pede para sair delas.",
+        ),
         Permission.WORKSPACE_UNATTENDED: (
             "Gravar sem perguntar",
-            "Edita só dentro da pasta e nunca pergunta.",
+            "Edita só dentro das pastas escolhidas e nunca pergunta.",
         ),
     },
 }
@@ -103,6 +112,14 @@ _OPENCODE_CONTINUE = ("Continuar a última", "Retoma a conversa, com o modelo qu
 
 def describe_permission(agent: Agent, permission: Permission) -> tuple[str, str]:
     return _PERMISSIONS[agent][permission]
+
+
+def describe_extra_directories(agent: Agent, permission: Permission) -> str:
+    accepted = extra_directory_permissions_for(agent)
+    if permission in accepted:
+        return "O agente também usa estas pastas, com as mesmas permissões."
+    names = " ou ".join(f"“{describe_permission(agent, item)[0]}”" for item in accepted)
+    return f"Só com a permissão {names}."
 
 
 def describe_session(agent: Agent, session: Session) -> tuple[str, str]:
@@ -123,7 +140,12 @@ def describe_profile(choice: LaunchChoice) -> str:
     local = choice.origin is Origin.OLLAMA
     destination = "Local" if local else f"Nuvem: {COMPANIES[choice.agent]}"
     model = choice.model or ACCOUNT_DEFAULT_MODEL
-    return f"{AGENTS[choice.agent]} · {model} · {destination}\n{choice.directory}"
+    return f"{AGENTS[choice.agent]} · {model} · {destination}\n{choice.directory}{_count_extra(choice)}"
+
+
+def _count_extra(choice: LaunchChoice) -> str:
+    count = len(choice.extra_directories)
+    return f" e mais {count} {'pasta' if count == 1 else 'pastas'}" if count else ""
 
 
 def list_menu_actions(profiles: Sequence[Profile]) -> list[tuple[int, str]]:
@@ -162,10 +184,13 @@ def translate_inputs(inputs: str) -> str:
     return ", ".join(_INPUTS.get(item, item) for item in inputs.split(", "))
 
 
-def describe_destination(agent: Agent, origin: Origin, context_tokens: int | None) -> str:
+def describe_destination(
+    agent: Agent, origin: Origin, context_tokens: int | None, has_extra_directories: bool = False
+) -> str:
     """Where the content of the project goes, and whether the context is small."""
     if origin is Origin.ACCOUNT:
-        return f"Nuvem: o conteúdo do projeto é enviado à {COMPANIES[agent]}, pela sua conta."
+        content = "do projeto e das pastas adicionais" if has_extra_directories else "do projeto"
+        return f"Nuvem: o conteúdo {content} é enviado à {COMPANIES[agent]}, pela sua conta."
     local = "Local: a conversa fica no seu computador."
     if has_enough_context(context_tokens):
         return local
@@ -179,6 +204,7 @@ def describe_failure(failure: LaunchFailure, choice: LaunchChoice) -> str:
     return {
         LaunchFailure.AGENT_MISSING: f"{AGENTS[choice.agent]} não foi encontrado.",
         LaunchFailure.DIRECTORY_MISSING: f"A pasta não existe mais: {choice.directory}",
+        LaunchFailure.EXTRA_DIRECTORY_MISSING: "Uma das pastas adicionais não existe mais.",
         LaunchFailure.TERMINAL_MISSING: f"Nenhum terminal encontrado ({', '.join(TERMINALS)}).",
         LaunchFailure.TERMINAL_FAILED: "Não foi possível abrir o terminal.",
     }[failure]

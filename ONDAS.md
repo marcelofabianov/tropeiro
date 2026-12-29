@@ -60,10 +60,13 @@ Cada onda é entregue e testada antes de a próxima começar.
 ## Onda 8: extras
 
 - [x] Pastas recentes
-- [ ] Worktree do Git, busca na web e pastas adicionais
+- [x] Pastas adicionais
+- [ ] Worktree do Git
 
 ## Fora do escopo
 
 Chat: o terminal já resolve, e a janela deve continuar simples.
+
+Busca na web: com um modelo local, o que o agente pesquisa sairia do computador.
 
 Modos sem nenhuma proteção, como o `bypassPermissions` do Claude Code: quem precisar usa no terminal.

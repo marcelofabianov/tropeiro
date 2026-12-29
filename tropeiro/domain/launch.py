@@ -9,6 +9,7 @@ from tropeiro.domain.agent import (
     Origin,
     Permission,
     Session,
+    extra_directory_permissions_for,
     origins_for,
     permissions_for,
     sessions_for,
@@ -50,6 +51,7 @@ class LaunchChoice:
     permission: Permission = Permission.DEFAULT
     session: Session = Session.NEW
     context_tokens: int | None = None
+    extra_directories: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if self.origin not in origins_for(self.agent):
@@ -60,6 +62,8 @@ class LaunchChoice:
             raise InvalidChoiceError(f"{self.agent} does not accept {self.permission}")
         if self.session not in sessions_for(self.agent):
             raise InvalidChoiceError(f"{self.agent} does not accept {self.session}")
+        if self.extra_directories and self.permission not in extra_directory_permissions_for(self.agent):
+            raise InvalidChoiceError(f"{self.agent} does not accept other folders with {self.permission}")
 
     @property
     def effort_value(self) -> str | None:
@@ -81,6 +85,10 @@ def has_enough_context(context_tokens: int | None) -> bool:
 def build_plan(choice: LaunchChoice, api_url: str) -> LaunchPlan:
     builders = {Agent.OPENCODE: _plan_opencode, Agent.CLAUDE: _plan_claude, Agent.CODEX: _plan_codex}
     return builders[choice.agent](choice, api_url)
+
+
+def _add_directories(choice: LaunchChoice) -> list[str]:
+    return [item for directory in choice.extra_directories for item in ("--add-dir", directory)]
 
 
 def _plan_opencode(choice: LaunchChoice, api_url: str) -> LaunchPlan:
@@ -129,6 +137,7 @@ def _plan_claude(choice: LaunchChoice, api_url: str) -> LaunchPlan:
     if choice.permission in _CLAUDE_MODES:
         command += ["--permission-mode", _CLAUDE_MODES[choice.permission]]
     command += _CLAUDE_SESSIONS.get(choice.session, ())
+    command += _add_directories(choice)
     if choice.origin is Origin.ACCOUNT:
         return LaunchPlan(command)
     # These would send the conversation to another service.
@@ -169,4 +178,5 @@ def _plan_codex(choice: LaunchChoice, api_url: str) -> LaunchPlan:
     if choice.effort_value:
         command += ["-c", f'model_reasoning_effort="{choice.effort_value}"']
     command += _CODEX_SANDBOX.get(choice.permission, ())
+    command += _add_directories(choice)
     return LaunchPlan(command, env)

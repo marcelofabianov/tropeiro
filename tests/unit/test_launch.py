@@ -84,6 +84,15 @@ def test_local_claude_stays_local():
     assert {"CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX"} < set(result.unset_env)
 
 
+def test_extra_directories_reach_the_agent():
+    folders = {"extra_directories": ("/lib", "/my docs")}
+    options = ["--add-dir", "/lib", "--add-dir", "/my docs"]
+    claude = plan(Agent.CLAUDE, Origin.ACCOUNT, permission=Permission.PLAN, **folders).command
+    assert claude == ["claude", "--permission-mode", "plan", *options]
+    codex = plan(Agent.CODEX, Origin.ACCOUNT, permission=Permission.WORKSPACE, **folders).command
+    assert codex == ["codex", *SAFE_SANDBOX, "on-request", *options]
+
+
 def test_on_becomes_a_named_effort():
     assert plan(Agent.CLAUDE, effort="on").command[-2:] == ["--effort", "high"]
     assert plan(Agent.CODEX, effort="on").command[-1] == 'model_reasoning_effort="high"'
@@ -123,6 +132,14 @@ def test_automatic_mode_needs_a_claude_model():
         (Agent.CLAUDE, Origin.OLLAMA, {"permission": Permission.AUTO}),
         (Agent.CODEX, Origin.ACCOUNT, {"permission": Permission.PLAN}),
         (Agent.OPENCODE, Origin.OLLAMA, {"session": Session.PICK}),
+        (Agent.OPENCODE, Origin.OLLAMA, {"extra_directories": ("/lib",)}),
+        # Codex closes with an error when it cannot write to them.
+        (Agent.CODEX, Origin.ACCOUNT, {"extra_directories": ("/lib",)}),
+        (
+            Agent.CODEX,
+            Origin.ACCOUNT,
+            {"extra_directories": ("/lib",), "permission": Permission.READ_ONLY},
+        ),
     ],
 )
 def test_invalid_choices_do_not_exist(agent, origin, options):

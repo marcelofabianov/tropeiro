@@ -29,6 +29,7 @@ TERMINALS: dict[str, Callable[[str, list[str]], list[str]]] = {
 class LaunchFailure(StrEnum):
     AGENT_MISSING = "agent-missing"
     DIRECTORY_MISSING = "directory-missing"
+    EXTRA_DIRECTORY_MISSING = "extra-directory-missing"
     TERMINAL_MISSING = "terminal-missing"
     TERMINAL_FAILED = "terminal-failed"
 
@@ -57,6 +58,8 @@ def open_in_terminal(choice: LaunchChoice) -> LaunchFailure | None:
         return LaunchFailure.AGENT_MISSING
     if not Path(choice.directory).is_dir():
         return LaunchFailure.DIRECTORY_MISSING
+    if not all(Path(directory).is_dir() for directory in choice.extra_directories):
+        return LaunchFailure.EXTRA_DIRECTORY_MISSING
     terminal = next((name for name in TERMINALS if shutil.which(name)), None)
     if not terminal:
         return LaunchFailure.TERMINAL_MISSING

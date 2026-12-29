@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from tropeiro.domain.agent import Agent, Origin
@@ -33,5 +35,8 @@ def test_the_same_name_ignores_capital_letters():
 def test_texts_tell_where_the_project_goes():
     assert describe_profile(LOCAL) == "opencode · qwen3:8b · Local\n/site"
     assert describe_profile(CLOUD) == "Claude Code · Padrão da conta · Nuvem: Anthropic\n/site"
+    extra = replace(CLOUD, extra_directories=("/a", "/b"))
+    assert describe_profile(extra).endswith("\n/site e mais 2 pastas")
+    assert describe_profile(replace(extra, extra_directories=("/a",))).endswith("\n/site e mais 1 pasta")
     actions = list_menu_actions([Profile(1, "a", LOCAL), Profile(2, "b", CLOUD)])
     assert actions == [(1, "a"), (2, "b (nuvem)")]

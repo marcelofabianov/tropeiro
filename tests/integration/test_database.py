@@ -9,7 +9,7 @@ from tropeiro.domain.agent import Agent, Origin, Permission, Session
 from tropeiro.domain.catalog import CatalogModel
 from tropeiro.domain.launch import LaunchChoice
 from tropeiro.infrastructure.catalog_store import CatalogStore
-from tropeiro.infrastructure.choice_store import ChoiceStore
+from tropeiro.infrastructure.choice_store import ChoiceStore, decode_choice, encode_choice
 from tropeiro.infrastructure.database import _MIGRATIONS, open_database
 from tropeiro.infrastructure.profile_store import ProfileStore
 
@@ -34,6 +34,24 @@ def test_keeps_the_choice_of_each_agent(file):
     saved = ChoiceStore(open_database(file)).load()
     assert saved.last == codex
     assert saved.by_agent == {Agent.CLAUDE: claude, Agent.CODEX: codex}
+
+
+def test_keeps_the_extra_directories(file):
+    choice = LaunchChoice(Agent.CLAUDE, Origin.ACCOUNT, "/a", extra_directories=("/lib", "/my 'docs'"))
+    database = open_database(file)
+    ChoiceStore(database).save(choice)
+    ProfileStore(database).save("a", choice)
+    assert ChoiceStore(open_database(file)).load().last == choice
+    assert ProfileStore(open_database(file)).load()[0].choice == choice
+    assert decode_choice(encode_choice(choice)) == choice
+
+
+@pytest.mark.parametrize("damaged", ["", "5", "{"])
+def test_ignores_damaged_extra_directories(file, damaged):
+    database = open_database(file)
+    ChoiceStore(database).save(LaunchChoice(Agent.CLAUDE, Origin.ACCOUNT, "/a"))
+    database.execute("UPDATE agent_choice SET extra_directories = ?", (damaged,))
+    assert ChoiceStore(database).load().last is None
 
 
 def test_ignores_a_choice_that_is_no_longer_valid(file):
@@ -64,12 +82,13 @@ def test_the_folders_start_with_those_of_the_previous_version(file, tmp_path):
     for agent, folder in (("codex", tmp_path), ("claude", tmp_path / "other"), ("opencode", tmp_path)):
         old.execute(
             "INSERT INTO agent_choice (agent, origin, directory, permission, session) VALUES (?, ?, ?, ?, ?)",
-            (agent, "ollama", str(folder), "default", "new"),
+            (agent, "account", str(folder), "default", "new"),
         )
     old.commit()
     old.close()
-    recent = ChoiceStore(open_database(file)).load_recent_directories()
-    assert recent == [str(tmp_path), str(tmp_path / "other")]
+    store = ChoiceStore(open_database(file))
+    assert store.load_recent_directories() == [str(tmp_path), str(tmp_path / "other")]
+    assert store.load().last == LaunchChoice(Agent.CLAUDE, Origin.ACCOUNT, str(tmp_path / "other"))
 
 
 def test_keeps_favorites_filter_and_library(file):

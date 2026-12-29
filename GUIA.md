@@ -167,8 +167,8 @@ Mostra só o que o modelo aceita. Alguns apenas ligam e desligam; outros têm n�
 | Claude Code | Aceitar edições | Edita sem perguntar e pede aprovação para comandos |
 | Claude Code | Automático | Um classificador decide o que segue sem perguntar. Só com modelos da conta |
 | Codex | Somente leitura | Lê o projeto. Para alterar algo, precisa pedir |
-| Codex | Gravar na pasta | Edita só dentro da pasta e pede para sair dela |
-| Codex | Gravar sem perguntar | Edita só dentro da pasta e nunca pergunta |
+| Codex | Gravar na pasta | Edita só dentro das pastas escolhidas e pede para sair delas |
+| Codex | Gravar sem perguntar | Edita só dentro das pastas escolhidas e nunca pergunta |
 
 Na dúvida, use **Perguntar antes** ou, no Codex, **Gravar na pasta**.
 
@@ -181,6 +181,15 @@ No opencode, uma conversa continuada mantém o modelo que ela já usava, mesmo q
 ### Pasta
 
 Clique na linha **Pasta** para procurar a do projeto. O botão do relógio, na mesma linha, mostra as 5 últimas pastas em que você abriu um agente, por qualquer caminho: a janela, um perfil ou o menu do ícone. As que foram apagadas não aparecem, e o botão só existe depois da primeira abertura.
+
+### Pastas adicionais
+
+O Claude Code e o Codex podem usar outras pastas além da do projeto, como a de uma biblioteca sua. Clique em **+** na linha **Pastas adicionais** para escolher cada uma.
+
+- **O que o agente pode fazer:** o mesmo que na pasta do projeto, conforme as permissões.
+- **Nuvem:** com um modelo da conta, o conteúdo delas também é enviado à empresa.
+- **Codex:** só funciona com **Gravar na pasta** ou **Gravar sem perguntar**, porque ele não abre com pastas em que não pode gravar.
+- **opencode:** não tem essa opção. Ele já acessa outras pastas sem perguntar, a não ser que o seu `opencode.json` diga o contrário. Informe o caminho na conversa.
 
 ### Repetir a última abertura
 
@@ -237,3 +246,4 @@ O Tropeiro acessa a internet só para ler a lista de modelos em `ollama.com`. Qu
 | Os perfis não aparecem no botão direito | Rode `make install` na pasta do projeto |
 | "Nenhum terminal encontrado" | Instale o Tilix, o Ghostty ou o Ptyxis |
 | "A pasta não existe mais" | Escolha outra pasta em **Abrir agente** |
+| "Uma das pastas adicionais não existe mais" | Abra **Abrir agente**, que já tira da lista as que sumiram, e salve o perfil de novo |
