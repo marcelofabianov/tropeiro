@@ -39,12 +39,25 @@ def test_opencode_cannot_fall_back_to_the_cloud():
 
 @pytest.mark.parametrize(("permission", "answer"), [(Permission.ASK, "ask"), (Permission.READ_ONLY, "deny")])
 def test_opencode_permission_covers_scripts_too(permission, answer):
-    rules = opencode_config(permission=permission)["permission"]
-    assert rules == {"edit": answer, "bash": answer, "execute": answer}
+    config = opencode_config(permission=permission)
+    rules = config["permission"]
+    assert {rules[name] for name in ("edit", "bash", "execute")} == {answer}
+    assert rules["task"] == {"*": "deny", "general": "allow", "explore": "allow"}
+    # The rules of an agent win over the general ones, and a project may bring its own.
+    assert {name: agent["permission"] for name, agent in config["agent"].items()} == {
+        "build": rules,
+        "plan": rules,
+        "general": rules,
+        "explore": opencode_config(permission=Permission.READ_ONLY)["permission"],
+    }
+    assert config["default_agent"] == "build"
 
 
 def test_opencode_default_permission_follows_the_user_file():
-    assert "permission" not in opencode_config()
+    config = opencode_config()
+    assert "permission" not in config
+    assert "default_agent" not in config
+    assert not any("permission" in agent for agent in config["agent"].values())
 
 
 def test_opencode_arguments():

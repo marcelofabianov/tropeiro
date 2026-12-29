@@ -172,6 +172,10 @@ Mostra só o que o modelo aceita. Alguns apenas ligam e desligam; outros têm n�
 
 Na dúvida, use **Perguntar antes** ou, no Codex, **Gravar na pasta**.
 
+No opencode, **Perguntar antes** e **Somente leitura** vencem as regras do `opencode.json`, seu ou do projeto. Nesses dois modos, ele começa pelo agente `build` e só chama os subagentes `general` e `explore`. Se você trocar, dentro do opencode, para um agente criado por você ou pelo projeto, valem as regras dele.
+
+**Projeto de alguém em quem você não confia:** nenhuma permissão protege por completo. O opencode carrega sozinho, ao abrir, os plugins (`.opencode/plugins/`) e os servidores MCP que o projeto traz, e eles podem executar comandos. Olhe a pasta `.opencode` e o `opencode.json` antes de abrir.
+
 ### Conversa
 
 Comece uma conversa nova ou continue a última. No Claude Code e no Codex, também dá para escolher em uma lista, que aparece no terminal.
