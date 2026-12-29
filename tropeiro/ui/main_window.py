@@ -172,7 +172,7 @@ class MainWindow(Adw.ApplicationWindow):
             show_toast(self.toasts, "Este perfil usa um modelo local. Inicie o Ollama para abri-lo.")
             return
         try:
-            self.backend.choices.save(profile.choice)  # the terminal reads it from there
+            self.backend.choices.save(profile.choice)  # it becomes the last launch
         except sqlite3.Error as error:
             show_toast(self.toasts, f"Não foi possível abrir o perfil: {error}")
             return

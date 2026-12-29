@@ -1,6 +1,7 @@
 """Profiles: saving, opening, deleting and the menu of GNOME."""
 
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -159,6 +160,23 @@ def test_the_menu_opens_the_profile(terminal, backend, cloud, tmp_path):
     assert run_entry_point(data, "--open-profile", str(profile.id)).returncode == 0
     assert terminal()[0] == f"--working-directory={cloud.directory}"
     assert backend.choices.load().last == cloud
+
+
+def test_each_terminal_opens_its_own_profile(terminal, backend, cloud, project, tmp_path):
+    """The second profile is opened before the first terminal gets to run."""
+    backend.profiles.save("a local", LaunchChoice(Agent.CLAUDE, Origin.OLLAMA, str(project), "q:1"))
+    backend.profiles.save("b cloud", cloud)
+    commands = []
+    for profile in backend.profiles.load():
+        assert run_entry_point(tmp_path / "data", "--open-profile", str(profile.id)).returncode == 0
+        commands.append(shlex.split(terminal()[1].removeprefix("--command=")))
+    env = {**os.environ, "XDG_DATA_HOME": str(tmp_path / "data")}
+    local, account = (
+        subprocess.run(command, capture_output=True, text=True, env=env, timeout=15, check=False)
+        for command in commands
+    )
+    assert local.stdout.splitlines()[1:3] == ["--model q:1", "http://127.0.0.1:11434"]
+    assert account.stdout.splitlines()[1] == "--model opus --permission-mode plan"
 
 
 @pytest.mark.parametrize("values", [[], ["x"], ["99"]])

@@ -1,6 +1,7 @@
 """Agent window and entry point, with fake programs that write down how they were called."""
 
 import os
+import shlex
 import subprocess
 import sys
 
@@ -14,6 +15,7 @@ from tropeiro.domain.agent import Agent, Origin, Permission, Session
 from tropeiro.domain.launch import LaunchChoice
 from tropeiro.infrastructure import agent_launcher
 from tropeiro.infrastructure.agent_launcher import ENTRY_POINT, LaunchFailure
+from tropeiro.infrastructure.choice_store import decode_choice, encode_choice
 from tropeiro.infrastructure.ollama_api import OllamaApi
 from tropeiro.ui.agent_window import AgentWindow
 
@@ -60,7 +62,8 @@ def test_opens_saves_and_remembers(open_agents, terminal, backend, project):
     agents.open_button.emit("clicked")
     folder, command = terminal()
     assert folder == f"--working-directory={project}"
-    assert command.endswith("scripts/tropeiro --enter-agent")
+    *_, flag, choice = shlex.split(command)
+    assert (flag, decode_choice(choice)) == ("--enter-agent", saved_claude(project))
     assert backend.choices.load().last == saved_claude(project)
 
     agents = open_agents()
@@ -121,9 +124,9 @@ def test_missing_folder_or_agent_is_reported(terminal, monkeypatch):
     assert agent_launcher.open_in_terminal(choice) is LaunchFailure.AGENT_MISSING
 
 
-def run_entry_point(flag, data):
+def run_entry_point(data, *arguments):
     return subprocess.run(
-        [sys.executable, "-B", ENTRY_POINT, flag],
+        [sys.executable, "-B", ENTRY_POINT, *arguments],
         capture_output=True,
         text=True,
         env={**os.environ, "XDG_DATA_HOME": str(data), "CLAUDE_CODE_USE_VERTEX": "1"},
@@ -132,27 +135,27 @@ def run_entry_point(flag, data):
     )
 
 
-def test_entry_point_becomes_the_agent(terminal, backend, project, tmp_path):
-    backend.choices.save(saved_claude(project))
-    result = run_entry_point("--enter-agent", tmp_path / "data")
+def test_entry_point_becomes_the_agent(terminal, project, tmp_path):
+    result = run_entry_point(tmp_path / "data", "--enter-agent", encode_choice(saved_claude(project)))
     options = f"--model {THINKER} --effort high --permission-mode plan"
     assert result.stdout.splitlines() == [str(project), options, "http://127.0.0.1:11434", "[]"]
 
 
 def test_entry_point_repeats_the_last_launch(terminal, backend, project, tmp_path):
     backend.choices.save(saved_claude(project))
-    assert run_entry_point("--open-last-agent", tmp_path / "data").returncode == 0
+    assert run_entry_point(tmp_path / "data", "--open-last-agent").returncode == 0
     assert terminal()[0] == f"--working-directory={project}"
 
 
-def test_entering_without_a_choice_explains(terminal, tmp_path):
-    result = run_entry_point("--enter-agent", tmp_path)
+@pytest.mark.parametrize("values", [[], ["x"], ["[]"], ["{}"], ['{"agent": "removed"}']])
+def test_entering_without_a_valid_choice_explains(terminal, backend, project, tmp_path, values):
+    backend.choices.save(saved_claude(project))  # the last launch is not a substitute
+    result = run_entry_point(tmp_path / "data", "--enter-agent", *values)
     assert result.returncode == 1
     assert "Escolha o agente" in result.stderr
 
 
-def test_folder_deleted_before_entering_explains(terminal, backend, monkeypatch, capfd):
-    backend.choices.save(LaunchChoice(Agent.CLAUDE, Origin.ACCOUNT, "/does/not/exist"))
-    monkeypatch.setattr(command_line, "open_database", lambda: backend.database)
-    assert command_line.main(["--enter-agent"]) == 1
+def test_folder_deleted_before_entering_explains(terminal, capfd):
+    choice = LaunchChoice(Agent.CLAUDE, Origin.ACCOUNT, "/does/not/exist")
+    assert command_line.main(["--enter-agent", encode_choice(choice)]) == 1
     assert "Não foi possível abrir o agente" in capfd.readouterr().err
