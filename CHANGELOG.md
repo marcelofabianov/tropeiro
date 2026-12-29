@@ -16,6 +16,10 @@ Antes da 1.0.0, o que seria uma versão maior sobe a menor. Cada mudança entra 
 - **Pastas adicionais:** o Claude Code e o Codex podem usar outras pastas além da do projeto. Elas ficam salvas nas escolhas e nos perfis. No Codex, só com as permissões que gravam na pasta.
 - **Cópia separada (worktree):** em um projeto com Git, o Claude Code e o Codex podem trabalhar em uma cópia, sem mexer no que você está editando. Ela parte do último commit.
 
+### Corrigido
+
+- **Permissões do opencode:** **Somente leitura** e **Perguntar antes** agora valem mesmo quando o `opencode.json`, seu ou do projeto, tem regras próprias para um agente. Antes, essas regras venciam, e o opencode podia editar arquivos e executar comandos sem perguntar.
+
 ## [0.2.1] - 2026-12-29
 
 ### Corrigido

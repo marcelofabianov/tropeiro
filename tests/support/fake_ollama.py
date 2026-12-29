@@ -69,6 +69,7 @@ class FakeOllama:
     pull_error: str = ""
     pull_gate: threading.Event = field(default_factory=threading.Event)  # holds the download halfway
     tool_folders: dict[str, Any] = field(default_factory=dict)  # model: where it tries to act
+    subagents: dict[str, tuple[str, ...]] = field(default_factory=dict)  # model: the ones it calls
 
     def __post_init__(self) -> None:
         self._server = ThreadingHTTPServer(("127.0.0.1", 0), partial(_Handler, self))
@@ -123,7 +124,7 @@ class _Handler(BaseHTTPRequestHandler):
         path = self.path.split("?")[0]
         if path in agent_answers.BY_PATH:
             self.ollama.conversations.append(body)
-            self._stream(agent_answers.BY_PATH[path](body, self.ollama.tool_folders))
+            self._stream(agent_answers.BY_PATH[path](body, self.ollama))
         elif path == "/api/show":
             self._answer(json.dumps(self.ollama.details.get(body["model"], {})).encode())
         elif path == "/api/pull":

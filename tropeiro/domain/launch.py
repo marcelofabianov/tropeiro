@@ -18,9 +18,13 @@ from tropeiro.domain.agent import (
 
 RECOMMENDED_CONTEXT_TOKENS = 64_000  # what Ollama recommends for agents
 
+_OPENCODE_MAIN_AGENTS = ("build", "plan")
+_OPENCODE_SUBAGENTS = ("general", "explore")
+# A project may bring other subagents, with rules of their own.
+_OPENCODE_CALLS = {"*": "deny"} | dict.fromkeys(_OPENCODE_SUBAGENTS, "allow")
 _OPENCODE_RULES = {  # "execute" runs scripts with network access, so it follows the others
-    Permission.ASK: {"edit": "ask", "bash": "ask", "execute": "ask"},
-    Permission.READ_ONLY: {"edit": "deny", "bash": "deny", "execute": "deny"},
+    Permission.ASK: {"edit": "ask", "bash": "ask", "execute": "ask", "task": _OPENCODE_CALLS},
+    Permission.READ_ONLY: {"edit": "deny", "bash": "deny", "execute": "deny", "task": _OPENCODE_CALLS},
 }
 _CLAUDE_MODES = {
     Permission.PLAN: "plan",
@@ -126,12 +130,23 @@ def _opencode_config(choice: LaunchChoice, api_url: str) -> dict:
         },
         # While starting, opencode may swap the default model for another one it loaded first,
         # even from the cloud. Pinning the agents and allowing only Ollama prevents that.
-        "agent": {name: {"model": f"ollama/{model}"} for name in ("build", "plan")},
+        "agent": {name: {"model": f"ollama/{model}"} for name in _OPENCODE_MAIN_AGENTS},
         "enabled_providers": ["ollama"],
     }
     if choice.permission in _OPENCODE_RULES:
-        config["permission"] = _OPENCODE_RULES[choice.permission]
+        _restrict_opencode(config, choice.permission)
     return config
+
+
+def _restrict_opencode(config: dict, permission: Permission) -> None:
+    """The rules of each agent win over the general ones, and the project may bring its own."""
+    rules = _OPENCODE_RULES[permission]
+    config["permission"] = rules
+    config["default_agent"] = _OPENCODE_MAIN_AGENTS[0]
+    for name in (*_OPENCODE_MAIN_AGENTS, *_OPENCODE_SUBAGENTS):
+        config["agent"].setdefault(name, {})["permission"] = rules
+    # It only searches: asking would give it tools that it does not have.
+    config["agent"]["explore"]["permission"] = _OPENCODE_RULES[Permission.READ_ONLY]
 
 
 def _plan_claude(choice: LaunchChoice, api_url: str) -> LaunchPlan:
