@@ -10,6 +10,8 @@ Antes da 1.0.0, o que seria uma versão maior sobe a menor. Cada mudança entra 
 
 ## [Não lançado]
 
+## [0.2.1] - 2026-12-29
+
 ### Corrigido
 
 - **Abrir dois agentes em seguida:** cada terminal abre a escolha com que foi criado. Antes, os dois podiam abrir a segunda, e um perfil local acabava na nuvem.
@@ -38,6 +40,7 @@ Primeira versão.
 - **Dados salvos:** favoritos, configurações e escolhas de cada agente ficam em um banco SQLite, em `~/.local/share/tropeiro/tropeiro.db`.
 - **Atalho no menu do GNOME:** criado por `make install`.
 
-[Não lançado]: https://github.com/marcelofabianov/tropeiro/compare/v0.2.0...develop
+[Não lançado]: https://github.com/marcelofabianov/tropeiro/compare/v0.2.1...develop
+[0.2.1]: https://github.com/marcelofabianov/tropeiro/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/marcelofabianov/tropeiro/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/marcelofabianov/tropeiro/releases/tag/v0.1.0
