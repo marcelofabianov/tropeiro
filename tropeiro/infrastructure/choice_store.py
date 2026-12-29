@@ -74,6 +74,7 @@ def parse_choice(row: sqlite3.Row | Mapping) -> LaunchChoice | None:
             "permission": Permission(row["permission"]),
             "session": Session(row["session"]),
             "extra_directories": tuple(map(str, json.loads(row["extra_directories"]))),
+            "worktree": bool(row["worktree"]),
         }
         return LaunchChoice(**{name: row[name] for name in _FIELDS} | typed)
     except (ValueError, TypeError):

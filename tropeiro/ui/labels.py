@@ -122,6 +122,19 @@ def describe_extra_directories(agent: Agent, permission: Permission) -> str:
     return f"Só com a permissão {names}."
 
 
+def describe_worktree(agent: Agent, session: Session, in_git: bool) -> str:
+    if not in_git:
+        return "Só em uma pasta com Git."
+    if session is not Session.NEW:
+        return "Só em uma conversa nova."
+    end = (
+        "Se houver mudanças, ele pergunta ao sair se a mantém."
+        if agent is Agent.CLAUDE
+        else "Ela não é apagada ao sair."
+    )
+    return f"O agente trabalha em outra pasta, a partir do último commit. {end}"
+
+
 def describe_session(agent: Agent, session: Session) -> tuple[str, str]:
     if agent is Agent.OPENCODE and session is Session.CONTINUE:
         return _OPENCODE_CONTINUE
@@ -140,12 +153,13 @@ def describe_profile(choice: LaunchChoice) -> str:
     local = choice.origin is Origin.OLLAMA
     destination = "Local" if local else f"Nuvem: {COMPANIES[choice.agent]}"
     model = choice.model or ACCOUNT_DEFAULT_MODEL
-    return f"{AGENTS[choice.agent]} · {model} · {destination}\n{choice.directory}{_count_extra(choice)}"
+    return f"{AGENTS[choice.agent]} · {model} · {destination}\n{choice.directory}{_describe_folders(choice)}"
 
 
-def _count_extra(choice: LaunchChoice) -> str:
+def _describe_folders(choice: LaunchChoice) -> str:
     count = len(choice.extra_directories)
-    return f" e mais {count} {'pasta' if count == 1 else 'pastas'}" if count else ""
+    extra = f" e mais {count} {'pasta' if count == 1 else 'pastas'}" if count else ""
+    return f"{extra}, em cópia separada" if choice.worktree else extra
 
 
 def list_menu_actions(profiles: Sequence[Profile]) -> list[tuple[int, str]]:
@@ -205,6 +219,7 @@ def describe_failure(failure: LaunchFailure, choice: LaunchChoice) -> str:
         LaunchFailure.AGENT_MISSING: f"{AGENTS[choice.agent]} não foi encontrado.",
         LaunchFailure.DIRECTORY_MISSING: f"A pasta não existe mais: {choice.directory}",
         LaunchFailure.EXTRA_DIRECTORY_MISSING: "Uma das pastas adicionais não existe mais.",
+        LaunchFailure.GIT_MISSING: f"A cópia separada precisa de uma pasta com Git: {choice.directory}",
         LaunchFailure.TERMINAL_MISSING: f"Nenhum terminal encontrado ({', '.join(TERMINALS)}).",
         LaunchFailure.TERMINAL_FAILED: "Não foi possível abrir o terminal.",
     }[failure]

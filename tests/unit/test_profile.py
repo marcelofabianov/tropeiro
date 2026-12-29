@@ -38,5 +38,6 @@ def test_texts_tell_where_the_project_goes():
     extra = replace(CLOUD, extra_directories=("/a", "/b"))
     assert describe_profile(extra).endswith("\n/site e mais 2 pastas")
     assert describe_profile(replace(extra, extra_directories=("/a",))).endswith("\n/site e mais 1 pasta")
+    assert describe_profile(replace(CLOUD, worktree=True)).endswith("\n/site, em cópia separada")
     actions = list_menu_actions([Profile(1, "a", LOCAL), Profile(2, "b", CLOUD)])
     assert actions == [(1, "a"), (2, "b (nuvem)")]

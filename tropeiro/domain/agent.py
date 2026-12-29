@@ -86,6 +86,11 @@ def permissions_for(agent: Agent, origin: Origin) -> tuple[Permission, ...]:
     return tuple(p for p in _PERMISSIONS[agent] if p is not Permission.AUTO)
 
 
+def accepts_worktree(agent: Agent, session: Session) -> bool:
+    """Claude Code and Codex create the copy themselves, and only for a new conversation."""
+    return agent in (Agent.CLAUDE, Agent.CODEX) and session is Session.NEW
+
+
 def extra_directory_permissions_for(agent: Agent) -> tuple[Permission, ...]:
     """The permissions that accept folders besides the one of the project."""
     return _EXTRA_DIRECTORY_PERMISSIONS[agent]

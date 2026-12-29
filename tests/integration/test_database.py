@@ -36,8 +36,10 @@ def test_keeps_the_choice_of_each_agent(file):
     assert saved.by_agent == {Agent.CLAUDE: claude, Agent.CODEX: codex}
 
 
-def test_keeps_the_extra_directories(file):
-    choice = LaunchChoice(Agent.CLAUDE, Origin.ACCOUNT, "/a", extra_directories=("/lib", "/my 'docs'"))
+def test_keeps_the_extra_directories_and_the_worktree(file):
+    choice = LaunchChoice(
+        Agent.CLAUDE, Origin.ACCOUNT, "/a", extra_directories=("/lib", "/my 'docs'"), worktree=True
+    )
     database = open_database(file)
     ChoiceStore(database).save(choice)
     ProfileStore(database).save("a", choice)

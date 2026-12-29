@@ -142,6 +142,35 @@ def test_codex_needs_a_permission_that_writes(open_agents, terminal, backend, pr
     assert backend.choices.load().last.extra_directories == ()
 
 
+def test_a_worktree_needs_git_and_a_new_session(open_agents, terminal, backend, project, tmp_path):
+    (tmp_path / "plain").mkdir()
+    (project / ".git").mkdir()
+    (project / "sub").mkdir()
+    for folder in (tmp_path / "plain", project / "sub"):
+        backend.choices.save(LaunchChoice(Agent.CLAUDE, Origin.ACCOUNT, str(folder)))
+    agents = open_agents()
+    assert agents.worktree.get_sensitive()
+    agents.recent.rows[str(tmp_path / "plain")].emit("activated")
+    assert not agents.worktree.get_sensitive()
+    assert "Git" in agents.worktree.get_subtitle()
+    agents.recent.rows[str(project / "sub")].emit("activated")
+    agents.worktree.set_active(True)
+    choose(agents, agents.sessions, Session.CONTINUE)
+    assert not agents.worktree.get_sensitive()
+    assert "conversa nova" in agents.worktree.get_subtitle()
+    assert not agents._read_choice().worktree
+    choose(agents, agents.sessions, Session.NEW)
+    agents.open_button.emit("clicked")
+    terminal()
+    assert backend.choices.load().last.worktree
+
+    agents = open_agents()
+    assert agents.worktree.get_active()
+    choose(agents, agents.agents, Agent.OPENCODE)
+    assert not agents.worktree.get_visible()
+    assert not agents._read_choice().worktree
+
+
 def test_account_warns_about_the_cloud(open_agents):
     agents = open_agents()
     choose(agents, agents.agents, Agent.CLAUDE)
@@ -197,6 +226,23 @@ def test_missing_folder_or_agent_is_reported(terminal, monkeypatch):
 def test_a_missing_extra_folder_is_reported(terminal, project):
     choice = LaunchChoice(Agent.CLAUDE, Origin.ACCOUNT, str(project), extra_directories=("/does/not/exist",))
     assert agent_launcher.open_in_terminal(choice) is LaunchFailure.EXTRA_DIRECTORY_MISSING
+
+
+def test_a_worktree_without_git_is_reported(terminal, project):
+    choice = LaunchChoice(Agent.CLAUDE, Origin.ACCOUNT, str(project), worktree=True)
+    assert agent_launcher.open_in_terminal(choice) is LaunchFailure.GIT_MISSING
+
+
+@pytest.mark.parametrize(("code", "explains"), [(0, False), (1, True)])
+def test_a_worktree_that_fails_keeps_the_terminal_open(terminal, project, tmp_path, code, explains):
+    """Claude Code refuses a folder that is not trusted yet, and the terminal would close."""
+    agent = tmp_path / "bin" / "claude"
+    agent.write_text(f'#!/bin/sh\npwd; echo "$1"; exit {code}\n')
+    choice = LaunchChoice(Agent.CLAUDE, Origin.ACCOUNT, str(project), worktree=True)
+    result = run_entry_point(tmp_path / "data", "--enter-agent", encode_choice(choice))
+    assert result.stdout.splitlines()[:2] == [str(project), "--worktree"]
+    assert result.returncode == code
+    assert ("aceite confiar" in result.stderr) is explains
 
 
 def run_entry_point(data, *arguments):

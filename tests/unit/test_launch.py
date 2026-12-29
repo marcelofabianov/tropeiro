@@ -93,6 +93,13 @@ def test_extra_directories_reach_the_agent():
     assert codex == ["codex", *SAFE_SANDBOX, "on-request", *options]
 
 
+def test_a_worktree_starts_from_the_current_commit():
+    claude = plan(Agent.CLAUDE, Origin.ACCOUNT, worktree=True).command
+    assert claude[:3] == ["claude", "--worktree", "--settings"]
+    assert json.loads(claude[3]) == {"worktree": {"baseRef": "head"}}
+    assert plan(Agent.CODEX, Origin.ACCOUNT, worktree=True).command == ["codex", "--worktree"]
+
+
 def test_on_becomes_a_named_effort():
     assert plan(Agent.CLAUDE, effort="on").command[-2:] == ["--effort", "high"]
     assert plan(Agent.CODEX, effort="on").command[-1] == 'model_reasoning_effort="high"'
@@ -133,6 +140,9 @@ def test_automatic_mode_needs_a_claude_model():
         (Agent.CODEX, Origin.ACCOUNT, {"permission": Permission.PLAN}),
         (Agent.OPENCODE, Origin.OLLAMA, {"session": Session.PICK}),
         (Agent.OPENCODE, Origin.OLLAMA, {"extra_directories": ("/lib",)}),
+        (Agent.OPENCODE, Origin.OLLAMA, {"worktree": True}),
+        (Agent.CLAUDE, Origin.ACCOUNT, {"worktree": True, "session": Session.CONTINUE}),
+        (Agent.CODEX, Origin.ACCOUNT, {"worktree": True, "session": Session.PICK}),
         # Codex closes with an error when it cannot write to them.
         (Agent.CODEX, Origin.ACCOUNT, {"extra_directories": ("/lib",)}),
         (

@@ -1,14 +1,16 @@
 """Composes the application and reads the command line."""
 
 import sys
+from contextlib import suppress
 
-from tropeiro.domain.launch import build_plan
+from tropeiro.domain.launch import LaunchPlan, build_plan
 from tropeiro.infrastructure.agent_launcher import (
     ENTER_AGENT_FLAG,
     become_agent,
     extend_path,
     installed_agents,
     open_in_terminal,
+    run_agent,
 )
 from tropeiro.infrastructure.choice_store import ChoiceStore, decode_choice
 from tropeiro.infrastructure.database import open_database
@@ -63,13 +65,29 @@ def open_last_agent() -> bool:
 
 
 def enter_agent(values: list[str]) -> int:
-    """Runs inside the terminal and only returns on failure."""
+    """Runs inside the terminal. Without a worktree, it only returns on failure."""
     choice = decode_choice(values[0]) if values else None
     if not choice or choice.agent not in installed_agents():
         print("Escolha o agente no Tropeiro e confira se ele está instalado.", file=sys.stderr)
         return 1
+    plan = build_plan(choice, DEFAULT_URL)
     try:
-        become_agent(build_plan(choice, DEFAULT_URL), choice.directory)
+        if choice.worktree:
+            return enter_worktree(plan, choice.directory)
+        become_agent(plan, choice.directory)
     except OSError as error:
         print(f"Não foi possível abrir o agente: {error}", file=sys.stderr)
     return 1
+
+
+def enter_worktree(plan: LaunchPlan, directory: str) -> int:
+    code = run_agent(plan, directory)
+    if code:
+        print(
+            "\nO agente terminou com erro. Se ele ainda não confia nesta pasta, abra-o uma vez sem a cópia "
+            "separada e aceite confiar.\nPressione Enter para fechar.",
+            file=sys.stderr,
+        )
+        with suppress(EOFError, KeyboardInterrupt):
+            input()
+    return code
