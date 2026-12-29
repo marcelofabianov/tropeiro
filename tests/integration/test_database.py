@@ -43,6 +43,35 @@ def test_ignores_a_choice_that_is_no_longer_valid(file):
     assert ChoiceStore(database).load().last is None
 
 
+def test_keeps_the_last_five_folders_that_still_exist(file, tmp_path):
+    folders = [tmp_path / name for name in "abcdefg"]
+    for folder in folders:
+        folder.mkdir()
+    a, b, c, d, e, f, g = map(str, folders)
+    store = ChoiceStore(open_database(file))
+    for agent, folder in ((Agent.CODEX, a), *((Agent.CLAUDE, folder) for folder in (b, c, d, e, f, g, b))):
+        store.save(LaunchChoice(agent, Origin.ACCOUNT, folder))
+    assert ChoiceStore(open_database(file)).load_recent_directories() == [b, g, f, e, d]
+    folders[6].rmdir()
+    assert store.load_recent_directories() == [b, f, e, d, c]
+
+
+def test_the_folders_start_with_those_of_the_previous_version(file, tmp_path):
+    file.parent.mkdir()
+    old = sqlite3.connect(file)
+    old.executescript(f"{_MIGRATIONS[0]} {_MIGRATIONS[1]} PRAGMA user_version = 2;")
+    (tmp_path / "other").mkdir()
+    for agent, folder in (("codex", tmp_path), ("claude", tmp_path / "other"), ("opencode", tmp_path)):
+        old.execute(
+            "INSERT INTO agent_choice (agent, origin, directory, permission, session) VALUES (?, ?, ?, ?, ?)",
+            (agent, "ollama", str(folder), "default", "new"),
+        )
+    old.commit()
+    old.close()
+    recent = ChoiceStore(open_database(file)).load_recent_directories()
+    assert recent == [str(tmp_path), str(tmp_path / "other")]
+
+
 def test_keeps_favorites_filter_and_library(file):
     store = CatalogStore(open_database(file))
     models = [CatalogModel("b", "x", ("1b", "2b"), ("tools",), 7), CatalogModel("a")]

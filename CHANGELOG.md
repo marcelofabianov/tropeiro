@@ -10,6 +10,10 @@ Antes da 1.0.0, o que seria uma versão maior sobe a menor. Cada mudança entra 
 
 ## [Não lançado]
 
+### Novo
+
+- **Pastas recentes:** em **Abrir agente**, um botão na linha **Pasta** mostra as 5 últimas pastas usadas, para escolher sem procurar.
+
 ## [0.2.1] - 2026-12-29
 
 ### Corrigido

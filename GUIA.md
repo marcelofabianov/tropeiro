@@ -178,6 +178,10 @@ Comece uma conversa nova ou continue a última. No Claude Code e no Codex, tamb�
 
 No opencode, uma conversa continuada mantém o modelo que ela já usava, mesmo que você escolha outro.
 
+### Pasta
+
+Clique na linha **Pasta** para procurar a do projeto. O botão do relógio, na mesma linha, mostra as 5 últimas pastas em que você abriu um agente, por qualquer caminho: a janela, um perfil ou o menu do ícone. As que foram apagadas não aparecem, e o botão só existe depois da primeira abertura.
+
 ### Repetir a última abertura
 
 As escolhas de cada agente ficam salvas. Para repetir a última sem abrir a janela, clique com o botão direito no ícone do aplicativo e escolha **Abrir o último agente**. Se algo impedir, como uma pasta apagada, a janela principal se abre.
@@ -213,7 +217,7 @@ As consultas que o próprio aplicativo faz ao Ollama (`/api/ps`) não aparecem n
 
 ## Onde ficam os seus dados
 
-Perfis, favoritos, filtro da tabela e as últimas escolhas de cada agente ficam só no seu computador, em `~/.local/share/tropeiro/tropeiro.db`. Para começar do zero, feche o Tropeiro e apague esse arquivo. Os modelos instalados não são afetados.
+Perfis, favoritos, filtro da tabela, pastas recentes e as últimas escolhas de cada agente ficam só no seu computador, em `~/.local/share/tropeiro/tropeiro.db`. Para começar do zero, feche o Tropeiro e apague esse arquivo. Os modelos instalados não são afetados.
 
 O Tropeiro acessa a internet só para ler a lista de modelos em `ollama.com`. Quem baixa os modelos é o Ollama.
 
