@@ -40,7 +40,7 @@ class ChoiceStore:
 
     def save(self, choice: LaunchChoice) -> None:
         with self._database:
-            self._database.execute(_SAVE, asdict(choice))
+            self._database.execute(_SAVE, flatten_choice(choice))
             self._database.execute(_SAVE_DIRECTORY, (choice.directory,))
 
     def load_recent_directories(self) -> list[str]:
@@ -49,8 +49,13 @@ class ChoiceStore:
         return [folder for folder in directories if Path(folder).is_dir()][:_MAX_RECENT_DIRECTORIES]
 
 
+def flatten_choice(choice: LaunchChoice) -> dict[str, str | int | None]:
+    """Only values that fit in a column. parse_choice does the opposite."""
+    return asdict(choice) | {"extra_directories": json.dumps(choice.extra_directories)}
+
+
 def encode_choice(choice: LaunchChoice) -> str:
-    return json.dumps(asdict(choice))
+    return json.dumps(flatten_choice(choice))
 
 
 def decode_choice(text: str) -> LaunchChoice | None:
@@ -68,7 +73,8 @@ def parse_choice(row: sqlite3.Row | Mapping) -> LaunchChoice | None:
             "origin": Origin(row["origin"]),
             "permission": Permission(row["permission"]),
             "session": Session(row["session"]),
+            "extra_directories": tuple(map(str, json.loads(row["extra_directories"]))),
         }
         return LaunchChoice(**{name: row[name] for name in _FIELDS} | typed)
-    except ValueError:
+    except (ValueError, TypeError):
         return None

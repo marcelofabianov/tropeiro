@@ -92,6 +92,56 @@ def test_without_recent_folders_there_is_no_list(open_agents):
     assert not open_agents().recent.get_visible()
 
 
+def test_extra_folders_are_opened_and_remembered(open_agents, terminal, backend, project, tmp_path):
+    library, docs = tmp_path / "<b>library", tmp_path / "docs"
+    library.mkdir()
+    docs.mkdir()
+    agents = open_agents()
+    assert not agents.extra.get_visible()  # opencode
+    choose(agents, agents.agents, Agent.CLAUDE)
+    choose(agents, agents.origins, Origin.ACCOUNT)
+    agents.directory = str(project)
+    for folder in (library, docs, library, project):
+        agents.add_extra_directory(str(folder))
+    assert agents.extra.directories == (str(library), str(docs))
+    assert "pastas adicionais" in agents.destination.get_text()
+    agents.open_button.emit("clicked")
+    terminal()
+    assert backend.choices.load().last.extra_directories == (str(library), str(docs))
+
+    docs.rmdir()
+    agents = open_agents()
+    assert agents.extra.directories == (str(library),)
+    agents.extra.rows[str(library)][1].emit("clicked")
+    assert agents.extra.directories == ()
+    assert "pastas adicionais" not in agents.destination.get_text()
+
+
+def test_leaving_the_account_for_an_agent_without_one(open_agents):
+    agents = open_agents()
+    choose(agents, agents.agents, Agent.CLAUDE)
+    choose(agents, agents.origins, Origin.ACCOUNT)
+    choose(agents, agents.agents, Agent.OPENCODE)
+    assert agents.origins.value is Origin.OLLAMA
+    assert "Local" in agents.destination.get_text()
+
+
+def test_codex_needs_a_permission_that_writes(open_agents, terminal, backend, project, tmp_path):
+    agents = open_agents()
+    choose(agents, agents.agents, Agent.CODEX)
+    assert agents.extra.get_visible()
+    assert not agents.extra.get_sensitive()
+    assert "Gravar na pasta" in agents.extra.get_subtitle()
+    choose(agents, agents.permissions, Permission.WORKSPACE)
+    assert agents.extra.get_sensitive()
+    agents.directory = str(project)
+    agents.add_extra_directory(str(tmp_path))
+    choose(agents, agents.permissions, Permission.READ_ONLY)
+    agents.open_button.emit("clicked")
+    terminal()
+    assert backend.choices.load().last.extra_directories == ()
+
+
 def test_account_warns_about_the_cloud(open_agents):
     agents = open_agents()
     choose(agents, agents.agents, Agent.CLAUDE)
@@ -142,6 +192,11 @@ def test_missing_folder_or_agent_is_reported(terminal, monkeypatch):
     assert agent_launcher.open_in_terminal(choice) is LaunchFailure.DIRECTORY_MISSING
     monkeypatch.setenv("PATH", "/does/not/exist")
     assert agent_launcher.open_in_terminal(choice) is LaunchFailure.AGENT_MISSING
+
+
+def test_a_missing_extra_folder_is_reported(terminal, project):
+    choice = LaunchChoice(Agent.CLAUDE, Origin.ACCOUNT, str(project), extra_directories=("/does/not/exist",))
+    assert agent_launcher.open_in_terminal(choice) is LaunchFailure.EXTRA_DIRECTORY_MISSING
 
 
 def run_entry_point(data, *arguments):

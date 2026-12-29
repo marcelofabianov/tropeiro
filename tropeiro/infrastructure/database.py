@@ -50,6 +50,10 @@ _MIGRATIONS = (  # never change one that was released: add another
     ) STRICT;
     REPLACE INTO recent_directory (directory) SELECT directory FROM agent_choice ORDER BY sequence;
     """,
+    """
+    ALTER TABLE agent_choice ADD COLUMN extra_directories TEXT NOT NULL DEFAULT '[]';
+    ALTER TABLE profile ADD COLUMN extra_directories TEXT NOT NULL DEFAULT '[]';
+    """,
 )
 
 

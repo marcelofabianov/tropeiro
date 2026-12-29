@@ -13,6 +13,7 @@ Antes da 1.0.0, o que seria uma versão maior sobe a menor. Cada mudança entra 
 ### Novo
 
 - **Pastas recentes:** em **Abrir agente**, um botão na linha **Pasta** mostra as 5 últimas pastas usadas, para escolher sem procurar.
+- **Pastas adicionais:** o Claude Code e o Codex podem usar outras pastas além da do projeto. Elas ficam salvas nas escolhas e nos perfis. No Codex, só com as permissões que gravam na pasta.
 
 ## [0.2.1] - 2026-12-29
 
