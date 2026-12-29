@@ -59,7 +59,8 @@ Cada onda é entregue e testada antes de a próxima começar.
 
 ## Onda 8: extras
 
-- [ ] Worktree do Git, busca na web, pastas adicionais e pastas recentes
+- [x] Pastas recentes
+- [ ] Worktree do Git, busca na web e pastas adicionais
 
 ## Fora do escopo
 

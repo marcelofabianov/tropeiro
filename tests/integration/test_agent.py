@@ -72,6 +72,26 @@ def test_opens_saves_and_remembers(open_agents, terminal, backend, project):
     assert agents.directory == str(project)
 
 
+def test_a_recent_folder_is_chosen_in_the_list(open_agents, terminal, backend, project, tmp_path):
+    other = tmp_path / "<b>other & more"
+    other.mkdir()
+    for folder in (project, other):
+        backend.choices.save(LaunchChoice(Agent.CLAUDE, Origin.ACCOUNT, str(folder)))
+    agents = open_agents()
+    assert agents.recent.get_visible()
+    assert list(agents.recent.rows) == [str(other), str(project)]
+    assert agents.recent.rows[str(other)].get_title() == other.name
+    agents.recent.rows[str(project)].emit("activated")
+    assert agents.directory_row.get_subtitle() == str(project)
+    agents.open_button.emit("clicked")
+    assert terminal()[0] == f"--working-directory={project}"
+    assert backend.choices.load_recent_directories() == [str(project), str(other)]
+
+
+def test_without_recent_folders_there_is_no_list(open_agents):
+    assert not open_agents().recent.get_visible()
+
+
 def test_account_warns_about_the_cloud(open_agents):
     agents = open_agents()
     choose(agents, agents.agents, Agent.CLAUDE)

@@ -18,6 +18,7 @@ from tropeiro.infrastructure.ollama_api import OllamaApi
 from tropeiro.infrastructure.profile_store import ProfileStore
 from tropeiro.ui import labels
 from tropeiro.ui.profile_dialog import ProfileDialog
+from tropeiro.ui.recent_directories_button import RecentDirectoriesButton
 from tropeiro.ui.widgets import ChoiceRow, close_on_escape, show_toast, with_header
 
 _SPACING = 18
@@ -57,6 +58,8 @@ class AgentWindow(Adw.Window):
         self.permissions = ChoiceRow("Permissões", self._explain)
         self.sessions = ChoiceRow("Conversa", self._explain)
         self.directory_row = Adw.ActionRow(title="Pasta", activatable=True, use_markup=False)
+        self.recent = RecentDirectoriesButton(self._store.load_recent_directories(), self._show_directory)
+        self.directory_row.add_suffix(self.recent)
         self.directory_row.add_suffix(Gtk.Image(icon_name="folder-open-symbolic"))
         self.directory_row.connect("activated", self._pick_directory)
         self.destination = Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER)
@@ -104,9 +107,8 @@ class AgentWindow(Adw.Window):
 
     def _on_agent_changed(self) -> None:
         agent, previous = self.agents.value, self._previous
-        if previous and Path(previous.directory).is_dir():
-            self.directory = previous.directory
-        self.directory_row.set_subtitle(self.directory)
+        has_previous = previous and Path(previous.directory).is_dir()
+        self._show_directory(previous.directory if has_previous else self.directory)
         origins = [(labels.name_origin(agent, origin), origin) for origin in origins_for(agent)]
         self.origins.fill(origins, previous and previous.origin)
         sessions = [(labels.describe_session(agent, item)[0], item) for item in sessions_for(agent)]
@@ -204,8 +206,11 @@ class AgentWindow(Adw.Window):
         except GLib.Error:
             return  # canceled
         if directory:
-            self.directory = directory
-            self.directory_row.set_subtitle(directory)
+            self._show_directory(directory)
+
+    def _show_directory(self, directory: str) -> None:
+        self.directory = directory
+        self.directory_row.set_subtitle(directory)
 
     def _ask_profile_name(self, _button: Gtk.Button) -> None:
         existing = [profile.name for profile in self._profiles.load()]

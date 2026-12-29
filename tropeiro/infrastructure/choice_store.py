@@ -1,9 +1,10 @@
-"""Keeps the last choice made for each agent."""
+"""Keeps the last choice made for each agent and the folders where they were opened."""
 
 import json
 import sqlite3
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field, fields
+from pathlib import Path
 
 from tropeiro.domain.agent import Agent, Origin, Permission, Session
 from tropeiro.domain.launch import LaunchChoice
@@ -13,6 +14,9 @@ CHOICE_COLUMNS = ", ".join(_FIELDS)
 CHOICE_PARAMETERS = ", ".join(f":{name}" for name in _FIELDS)
 _SAVE = f"REPLACE INTO agent_choice ({CHOICE_COLUMNS}) VALUES ({CHOICE_PARAMETERS})"
 _LOAD = f"SELECT {CHOICE_COLUMNS} FROM agent_choice ORDER BY sequence"
+_SAVE_DIRECTORY = "REPLACE INTO recent_directory (directory) VALUES (?)"
+_LOAD_DIRECTORIES = "SELECT directory FROM recent_directory ORDER BY sequence DESC"
+_MAX_RECENT_DIRECTORIES = 5
 
 
 @dataclass(frozen=True)
@@ -37,6 +41,12 @@ class ChoiceStore:
     def save(self, choice: LaunchChoice) -> None:
         with self._database:
             self._database.execute(_SAVE, asdict(choice))
+            self._database.execute(_SAVE_DIRECTORY, (choice.directory,))
+
+    def load_recent_directories(self) -> list[str]:
+        """The newest first, without the ones that no longer exist."""
+        directories = (row["directory"] for row in self._database.execute(_LOAD_DIRECTORIES))
+        return [folder for folder in directories if Path(folder).is_dir()][:_MAX_RECENT_DIRECTORIES]
 
 
 def encode_choice(choice: LaunchChoice) -> str:

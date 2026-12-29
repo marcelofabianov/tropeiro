@@ -51,7 +51,7 @@ O aplicativo não abre porta nem roda em segundo plano.
 | Memória do computador | `/proc/meminfo` |
 | Logs | `journalctl` |
 
-Perfis, favoritos, escolhas dos agentes e a cópia da lista de modelos ficam em um banco SQLite, em `~/.local/share/tropeiro/tropeiro.db`. O aplicativo só acessa a internet para ler a lista: ao abrir a tabela, no máximo uma vez por dia, ao pedir para atualizar e ao ver as versões de um modelo. As configurações do opencode, do Claude Code e do Codex não são alteradas.
+Perfis, favoritos, escolhas dos agentes, pastas recentes e a cópia da lista de modelos ficam em um banco SQLite, em `~/.local/share/tropeiro/tropeiro.db`. O aplicativo só acessa a internet para ler a lista: ao abrir a tabela, no máximo uma vez por dia, ao pedir para atualizar e ao ver as versões de um modelo. As configurações do opencode, do Claude Code e do Codex não são alteradas.
 
 ## Desenvolvimento
 
