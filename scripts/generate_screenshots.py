@@ -33,6 +33,7 @@ from tropeiro.ui.variants_window import VariantsWindow  # noqa: E402
 IMAGES = ROOT / "_docs" / "imagens"
 FOLDER = "/home/voce/projetos/meu-site"
 API = "/home/voce/projetos/api"
+COMPONENTS = "/home/voce/projetos/componentes"
 MODEL = "qwen3:8b"
 INSTALLED = (  # (name, size, parameters)
     ("gpt-oss:20b", 13_800_000_000, "20.9B"),
@@ -158,6 +159,8 @@ def capture_library(window: MainWindow) -> None:
 
 def capture_agents(window: MainWindow) -> None:
     agent_window.installed_agents = lambda: list(Agent)
+    agent_window.is_in_git = lambda _folder: True
+    window.backend.choices.load_recent_directories = lambda: [FOLDER, API]
     window.agent_row.emit("activated")
     agents = find_window(agent_window.AgentWindow)
 
@@ -177,6 +180,7 @@ def capture_agents(window: MainWindow) -> None:
     choose(agents.efforts, "high")
     choose(agents.permissions, Permission.PLAN)
     agents.directory_row.set_subtitle(FOLDER)
+    agents.add_extra_directory(COMPONENTS)
     save_screenshot(agents, IMAGES / "agente-conta.png")
     agents.close()
 

@@ -57,12 +57,16 @@ Cada onda é entregue e testada antes de a próxima começar.
 - [x] Salvar combinações com nome e abri-las pela janela principal
 - [x] Abrir um perfil pelo botão direito no ícone
 
-## Onda 8: extras
+## Onda 8: extras (pronta)
 
-- [ ] Worktree do Git, busca na web, pastas adicionais e pastas recentes
+- [x] Pastas recentes
+- [x] Pastas adicionais
+- [x] Worktree do Git
 
 ## Fora do escopo
 
 Chat: o terminal já resolve, e a janela deve continuar simples.
+
+Busca na web: com um modelo local, o que o agente pesquisa sairia do computador.
 
 Modos sem nenhuma proteção, como o `bypassPermissions` do Claude Code: quem precisar usa no terminal.

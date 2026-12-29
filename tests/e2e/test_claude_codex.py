@@ -21,12 +21,20 @@ def ask(ollama, tmp_path):
     folder = tmp_path / "project"
     folder.mkdir()
 
-    def run(agent, effort, permission):
+    def run(agent, effort, permission, extra=(), worktree=False):
         if not shutil.which(agent):
             pytest.skip(f"{agent} is not installed")
         # Codex downloads a model that is missing: THINKER is on the list of the fake API.
         choice = LaunchChoice(
-            agent, Origin.OLLAMA, str(folder), THINKER, effort, permission, context_tokens=65536
+            agent,
+            Origin.OLLAMA,
+            str(folder),
+            THINKER,
+            effort,
+            permission,
+            context_tokens=65536,
+            extra_directories=extra,
+            worktree=worktree,
         )
         plan = build_plan(choice, ollama.url)
         result = subprocess.run(
@@ -78,3 +86,52 @@ def test_codex_uses_the_chosen_effort_and_sandbox(ask, effort, permission, sandb
     request, errors = ask(Agent.CODEX, effort, permission)
     assert request["reasoning"]["effort"] == effort
     assert f"sandbox: {sandbox}" in errors
+
+
+@pytest.fixture
+def extra(tmp_path):
+    folders = tmp_path / "library", tmp_path / "docs"
+    for folder in folders:
+        folder.mkdir()
+    return tuple(map(str, folders))
+
+
+def test_claude_receives_the_extra_folders(ask, extra):
+    request, _ = ask(Agent.CLAUDE, "high", Permission.PLAN, extra)
+    assert all(folder in json.dumps(request) for folder in extra)
+
+
+def test_codex_can_write_to_the_extra_folders(ask, extra):
+    _, errors = ask(Agent.CODEX, "high", Permission.WORKSPACE, extra)
+    sandbox = next(line for line in errors.splitlines() if line.startswith("sandbox: "))
+    assert all(folder in sandbox for folder in extra)
+
+
+def git(folder, *arguments):
+    identity = ("-c", "user.name=test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false")
+    command = ["git", *identity, *arguments]
+    return subprocess.run(command, cwd=folder, capture_output=True, text=True, check=True).stdout
+
+
+@pytest.fixture
+def ahead_of_the_remote(ask, tmp_path):
+    """A repository whose current commit is not on the remote. Returns its folder."""
+    folder = tmp_path / "project"
+    git(tmp_path, "init", "--quiet", "--bare", "--initial-branch=main", "origin.git")
+    git(folder, "init", "--quiet", "--initial-branch=main")
+    git(folder, "commit", "--quiet", "--allow-empty", "--message=pushed")
+    git(folder, "remote", "add", "origin", str(tmp_path / "origin.git"))
+    git(folder, "push", "--quiet", "origin", "main")
+    git(folder, "remote", "set-head", "origin", "main")
+    git(folder, "commit", "--quiet", "--allow-empty", "--message=local")
+    return folder
+
+
+@pytest.mark.parametrize("agent", [Agent.CLAUDE, Agent.CODEX])
+def test_the_worktree_starts_from_the_current_commit(ask, ahead_of_the_remote, agent):
+    permission = Permission.PLAN if agent is Agent.CLAUDE else Permission.WORKSPACE
+    ask(agent, "high", permission, worktree=True)
+    listed = git(ahead_of_the_remote, "worktree", "list", "--porcelain").splitlines()
+    commits = [line for line in listed if line.startswith("HEAD ")]
+    current = git(ahead_of_the_remote, "rev-parse", "HEAD").strip()
+    assert commits == [f"HEAD {current}"] * 2

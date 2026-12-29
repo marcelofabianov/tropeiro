@@ -43,6 +43,21 @@ _MIGRATIONS = (  # never change one that was released: add another
         context_tokens INTEGER CHECK (context_tokens > 0)
     ) STRICT;
     """,
+    """
+    CREATE TABLE recent_directory (
+        sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+        directory TEXT NOT NULL UNIQUE
+    ) STRICT;
+    REPLACE INTO recent_directory (directory) SELECT directory FROM agent_choice ORDER BY sequence;
+    """,
+    """
+    ALTER TABLE agent_choice ADD COLUMN extra_directories TEXT NOT NULL DEFAULT '[]';
+    ALTER TABLE profile ADD COLUMN extra_directories TEXT NOT NULL DEFAULT '[]';
+    """,
+    """
+    ALTER TABLE agent_choice ADD COLUMN worktree INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE profile ADD COLUMN worktree INTEGER NOT NULL DEFAULT 0;
+    """,
 )
 
 

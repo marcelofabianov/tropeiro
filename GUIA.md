@@ -167,16 +167,51 @@ Mostra só o que o modelo aceita. Alguns apenas ligam e desligam; outros têm n�
 | Claude Code | Aceitar edições | Edita sem perguntar e pede aprovação para comandos |
 | Claude Code | Automático | Um classificador decide o que segue sem perguntar. Só com modelos da conta |
 | Codex | Somente leitura | Lê o projeto. Para alterar algo, precisa pedir |
-| Codex | Gravar na pasta | Edita só dentro da pasta e pede para sair dela |
-| Codex | Gravar sem perguntar | Edita só dentro da pasta e nunca pergunta |
+| Codex | Gravar na pasta | Edita só dentro das pastas escolhidas e pede para sair delas |
+| Codex | Gravar sem perguntar | Edita só dentro das pastas escolhidas e nunca pergunta |
 
 Na dúvida, use **Perguntar antes** ou, no Codex, **Gravar na pasta**.
+
+No opencode, **Perguntar antes** e **Somente leitura** vencem as regras do `opencode.json`, seu ou do projeto. Nesses dois modos, ele começa pelo agente `build` e só chama os subagentes `general` e `explore`. Se você trocar, dentro do opencode, para um agente criado por você ou pelo projeto, valem as regras dele.
+
+**Projeto de alguém em quem você não confia:** nenhuma permissão protege por completo. O opencode carrega sozinho, ao abrir, os plugins (`.opencode/plugins/`) e os servidores MCP que o projeto traz, e eles podem executar comandos. Olhe a pasta `.opencode` e o `opencode.json` antes de abrir.
 
 ### Conversa
 
 Comece uma conversa nova ou continue a última. No Claude Code e no Codex, também dá para escolher em uma lista, que aparece no terminal.
 
 No opencode, uma conversa continuada mantém o modelo que ela já usava, mesmo que você escolha outro.
+
+### Pasta
+
+Clique na linha **Pasta** para procurar a do projeto. O botão do relógio, na mesma linha, mostra as 5 últimas pastas em que você abriu um agente, por qualquer caminho: a janela, um perfil ou o menu do ícone. As que foram apagadas não aparecem, e o botão só existe depois da primeira abertura.
+
+### Pastas adicionais
+
+O Claude Code e o Codex podem usar outras pastas além da do projeto, como a de uma biblioteca sua. Clique em **+** na linha **Pastas adicionais** para escolher cada uma.
+
+- **O que o agente pode fazer:** o mesmo que na pasta do projeto, conforme as permissões.
+- **Nuvem:** com um modelo da conta, o conteúdo delas também é enviado à empresa.
+- **Codex:** só funciona com **Gravar na pasta** ou **Gravar sem perguntar**, porque ele não abre com pastas em que não pode gravar.
+- **opencode:** não tem essa opção. Ele já acessa outras pastas sem perguntar, a não ser que o seu `opencode.json` diga o contrário. Informe o caminho na conversa.
+
+### Cópia separada (worktree)
+
+Com a opção ligada, o Claude Code ou o Codex trabalha em uma cópia do projeto, criada pelo Git, e não mexe nos arquivos que você está editando. Só vale para uma conversa nova em uma pasta com Git.
+
+A cópia parte do último commit da sua branch. **O que você ainda não salvou em um commit não vai para ela.**
+
+| | Claude Code | Codex |
+|---|---|---|
+| Onde fica | `.claude/worktrees/`, dentro do projeto | `~/.codex/worktrees/` |
+| Branch | Nova, com o nome `worktree-` e mais algumas palavras | Nenhuma: crie uma antes de fazer commits |
+| Ao sair | Se houver mudanças, pergunta se mantém a cópia. Se você mandar remover, o trabalho dela é apagado | A cópia continua lá |
+
+- **Primeira vez com o Claude Code em um projeto:** abra-o uma vez sem a cópia e aceite confiar na pasta. Sem isso, ele termina com erro, e o terminal fica aberto para você ler o motivo.
+- **`.claude/` aparece como arquivo novo no Git:** adicione `.claude/worktrees/` ao `.gitignore`.
+- **Apagar uma cópia:** no terminal, na pasta do projeto, `git worktree list` mostra todas, e `git worktree remove caminho` apaga uma. O Tropeiro nunca apaga.
+
+O opencode não tem essa opção.
 
 ### Repetir a última abertura
 
@@ -213,7 +248,7 @@ As consultas que o próprio aplicativo faz ao Ollama (`/api/ps`) não aparecem n
 
 ## Onde ficam os seus dados
 
-Perfis, favoritos, filtro da tabela e as últimas escolhas de cada agente ficam só no seu computador, em `~/.local/share/tropeiro/tropeiro.db`. Para começar do zero, feche o Tropeiro e apague esse arquivo. Os modelos instalados não são afetados.
+Perfis, favoritos, filtro da tabela, pastas recentes e as últimas escolhas de cada agente ficam só no seu computador, em `~/.local/share/tropeiro/tropeiro.db`. Para começar do zero, feche o Tropeiro e apague esse arquivo. Os modelos instalados não são afetados.
 
 O Tropeiro acessa a internet só para ler a lista de modelos em `ollama.com`. Quem baixa os modelos é o Ollama.
 
@@ -233,3 +268,5 @@ O Tropeiro acessa a internet só para ler a lista de modelos em `ollama.com`. Qu
 | Os perfis não aparecem no botão direito | Rode `make install` na pasta do projeto |
 | "Nenhum terminal encontrado" | Instale o Tilix, o Ghostty ou o Ptyxis |
 | "A pasta não existe mais" | Escolha outra pasta em **Abrir agente** |
+| "A cópia separada precisa de uma pasta com Git" | Escolha uma pasta com Git ou desligue a **Cópia separada** |
+| "Uma das pastas adicionais não existe mais" | Abra **Abrir agente**, que já tira da lista as que sumiram, e salve o perfil de novo |

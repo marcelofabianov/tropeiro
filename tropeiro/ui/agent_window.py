@@ -7,17 +7,28 @@ from pathlib import Path
 
 from gi.repository import Adw, Gio, GLib, Gtk
 
-from tropeiro.domain.agent import Agent, Origin, origins_for, permissions_for, sessions_for
+from tropeiro.domain.agent import (
+    Agent,
+    Origin,
+    Session,
+    accepts_worktree,
+    extra_directory_permissions_for,
+    origins_for,
+    permissions_for,
+    sessions_for,
+)
 from tropeiro.domain.launch import LaunchChoice
 from tropeiro.domain.model import InstalledModel, ModelDetails
 from tropeiro.domain.reasoning import CLAUDE_ACCOUNT_MODELS, AccountModel, Efforts, ollama_efforts
-from tropeiro.infrastructure.agent_launcher import installed_agents, open_in_terminal
+from tropeiro.infrastructure.agent_launcher import installed_agents, is_in_git, open_in_terminal
 from tropeiro.infrastructure.choice_store import ChoiceStore
 from tropeiro.infrastructure.codex_catalog import list_codex_models
 from tropeiro.infrastructure.ollama_api import OllamaApi
 from tropeiro.infrastructure.profile_store import ProfileStore
 from tropeiro.ui import labels
+from tropeiro.ui.extra_directories_row import ExtraDirectoriesRow
 from tropeiro.ui.profile_dialog import ProfileDialog
+from tropeiro.ui.recent_directories_button import RecentDirectoriesButton
 from tropeiro.ui.widgets import ChoiceRow, close_on_escape, show_toast, with_header
 
 _SPACING = 18
@@ -34,7 +45,7 @@ class AgentWindow(Adw.Window):
         on_profile_saved: Callable[[], None],
     ) -> None:
         super().__init__(
-            title="Abrir agente", transient_for=parent, modal=True, default_width=580, default_height=640
+            title="Abrir agente", transient_for=parent, modal=True, default_width=580, default_height=720
         )
         self._api = api
         self._store = store
@@ -46,6 +57,7 @@ class AgentWindow(Adw.Window):
         self._query = 0  # discards answers to choices that have already changed
         self.directory = str(Path.home())
         self._create_rows()
+        self._create_buttons()
         self._build()
         self._show_agents()
 
@@ -57,9 +69,14 @@ class AgentWindow(Adw.Window):
         self.permissions = ChoiceRow("Permissões", self._explain)
         self.sessions = ChoiceRow("Conversa", self._explain)
         self.directory_row = Adw.ActionRow(title="Pasta", activatable=True, use_markup=False)
+        self.recent = RecentDirectoriesButton(self._store.load_recent_directories(), self._show_directory)
+        self.directory_row.add_suffix(self.recent)
         self.directory_row.add_suffix(Gtk.Image(icon_name="folder-open-symbolic"))
         self.directory_row.connect("activated", self._pick_directory)
-        self.destination = Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER)
+        self.extra = ExtraDirectoriesRow(self._pick_extra_directory, self._show_destination)
+        self.worktree = Adw.SwitchRow(title="Cópia separada (worktree)")
+
+    def _create_buttons(self) -> None:
         self.save_button = Gtk.Button(label="Salvar como perfil", sensitive=False)
         self.save_button.add_css_class("pill")
         self.save_button.connect("clicked", self._ask_profile_name)
@@ -71,21 +88,28 @@ class AgentWindow(Adw.Window):
     def _build(self) -> None:
         choices = Adw.PreferencesGroup()
         choice_rows = (self.agents, self.origins, self.models, self.efforts, self.permissions, self.sessions)
-        for row in (*choice_rows, self.directory_row):
+        for row in (*choice_rows, self.directory_row, self.extra, self.worktree):
             choices.add(row)
-        footer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=_SPACING)
+        footer = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=_SPACING,
+            margin_top=_SPACING,
+            margin_bottom=_SPACING,
+            margin_start=_SPACING,
+            margin_end=_SPACING,
+        )
+        self.destination = Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER)
         footer.append(self.destination)
         buttons = Gtk.Box(spacing=_BUTTON_SPACING, halign=Gtk.Align.CENTER)
         buttons.append(self.save_button)
         buttons.append(self.open_button)
         footer.append(buttons)
-        footer_group = Adw.PreferencesGroup()
-        footer_group.add(footer)
         page = Adw.PreferencesPage()
         page.add(choices)
-        page.add(footer_group)
         self.toasts = Adw.ToastOverlay(child=page)
-        self.set_content(with_header(self.toasts))
+        view = with_header(self.toasts)
+        view.add_bottom_bar(footer)  # where the content goes must be visible without scrolling
+        self.set_content(view)
         close_on_escape(self)
 
     @property
@@ -104,9 +128,11 @@ class AgentWindow(Adw.Window):
 
     def _on_agent_changed(self) -> None:
         agent, previous = self.agents.value, self._previous
-        if previous and Path(previous.directory).is_dir():
-            self.directory = previous.directory
-        self.directory_row.set_subtitle(self.directory)
+        has_previous = previous and Path(previous.directory).is_dir()
+        self._show_directory(previous.directory if has_previous else self.directory)
+        extra = previous.extra_directories if previous else ()
+        self.extra.fill([directory for directory in extra if Path(directory).is_dir()])
+        self.worktree.set_active(bool(previous and previous.worktree))
         origins = [(labels.name_origin(agent, origin), origin) for origin in origins_for(agent)]
         self.origins.fill(origins, previous and previous.origin)
         sessions = [(labels.describe_session(agent, item)[0], item) for item in sessions_for(agent)]
@@ -128,6 +154,18 @@ class AgentWindow(Adw.Window):
         agent = self.agents.value
         self.permissions.set_subtitle(labels.describe_permission(agent, self.permissions.value)[1])
         self.sessions.set_subtitle(labels.describe_session(agent, self.sessions.value)[1])
+        accepted = extra_directory_permissions_for(agent)
+        self.extra.set_visible(bool(accepted))
+        self.extra.set_sensitive(self.permissions.value in accepted)
+        self.extra.set_subtitle(labels.describe_extra_directories(agent, self.permissions.value))
+        self._show_worktree()
+        self._show_destination()
+
+    def _show_worktree(self) -> None:
+        agent, session, in_git = self.agents.value, self.sessions.value, is_in_git(self.directory)
+        self.worktree.set_visible(accepts_worktree(agent, Session.NEW))
+        self.worktree.set_sensitive(in_git and accepts_worktree(agent, session))
+        self.worktree.set_subtitle(labels.describe_worktree(agent, session, in_git))
 
     def _start_query(self) -> int:
         """Blocks opening until the answer arrives and returns the number that identifies it."""
@@ -183,29 +221,55 @@ class AgentWindow(Adw.Window):
     def _show_efforts(self, efforts: Efforts) -> None:
         items = [(labels.name_effort(effort), effort) for effort in efforts]
         self.efforts.fill(items, self._previous and self._previous.effort)
-        self.destination.set_text(
-            labels.describe_destination(self.agents.value, self.origins.value, self._context_tokens)
-        )
         self._allow_opening(True)
+        self._show_destination()
+
+    def _show_destination(self) -> None:
+        if self.open_button.get_sensitive():  # until then there may be a warning in its place
+            agent, origin, extra = self.agents.value, self.origins.value, self._extra_directories
+            text = labels.describe_destination(agent, origin, self._context_tokens, bool(extra))
+            self.destination.set_text(text)
+
+    @property
+    def _extra_directories(self) -> tuple[str, ...]:
+        """What was added stays on the window when the permission does not accept it."""
+        if self.permissions.value not in extra_directory_permissions_for(self.agents.value):
+            return ()
+        return tuple(directory for directory in self.extra.directories if directory != self.directory)
 
     def _allow_opening(self, allowed: bool) -> None:
         self.open_button.set_sensitive(allowed)
         self.save_button.set_sensitive(allowed)
 
     def _pick_directory(self, _row: Adw.ActionRow) -> None:
-        folder = Gio.File.new_for_path(self.directory)
-        Gtk.FileDialog(title="Pasta do projeto", initial_folder=folder).select_folder(
-            self, None, self._on_directory_picked
-        )
+        self._ask_directory("Pasta do projeto", self._show_directory)
 
-    def _on_directory_picked(self, dialog: Gtk.FileDialog, task: Gio.AsyncResult) -> None:
+    def _pick_extra_directory(self) -> None:
+        self._ask_directory("Pasta adicional", self.add_extra_directory)
+
+    def add_extra_directory(self, directory: str) -> None:
+        if directory != self.directory:
+            self.extra.add(directory)
+
+    def _ask_directory(self, title: str, on_pick: Callable[[str], None]) -> None:
+        folder = Gio.File.new_for_path(self.directory)
+        dialog = Gtk.FileDialog(title=title, initial_folder=folder)
+        dialog.select_folder(self, None, partial(self._on_directory_picked, on_pick))
+
+    def _on_directory_picked(
+        self, on_pick: Callable[[str], None], dialog: Gtk.FileDialog, task: Gio.AsyncResult
+    ) -> None:
         try:
             directory = dialog.select_folder_finish(task).get_path()
         except GLib.Error:
             return  # canceled
         if directory:
-            self.directory = directory
-            self.directory_row.set_subtitle(directory)
+            on_pick(directory)
+
+    def _show_directory(self, directory: str) -> None:
+        self.directory = directory
+        self.directory_row.set_subtitle(directory)
+        self._show_worktree()
 
     def _ask_profile_name(self, _button: Gtk.Button) -> None:
         existing = [profile.name for profile in self._profiles.load()]
@@ -230,6 +294,8 @@ class AgentWindow(Adw.Window):
             permission=self.permissions.value,
             session=self.sessions.value,
             context_tokens=self._context_tokens,
+            extra_directories=self._extra_directories,
+            worktree=self.worktree.get_active() and self.worktree.get_sensitive(),
         )
 
     def _open(self, _button: Gtk.Button) -> None:

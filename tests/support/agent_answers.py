@@ -1,22 +1,39 @@
 """Answers of a fake model in the three formats that the agents read."""
 
+from __future__ import annotations
+
 import json
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from tests.support.fake_ollama import FakeOllama
+
+SUBAGENT_TASK = "act as a subagent"
 
 
 def _event(kind: str, body: dict) -> str:
     return f"event: {kind}\ndata: {json.dumps({'type': kind, **body})}\n\n"
 
 
-def _tool_call(body: dict, folders: dict) -> dict | None:
-    """The model asks first for a command and then for a file, if it has the tools."""
-    folder = folders.get(body["model"])
+def is_subagent(body: dict) -> bool:
+    return SUBAGENT_TASK in json.dumps([item for item in body["messages"] if item["role"] == "user"])
+
+
+def _tool_call(body: dict, ollama: FakeOllama) -> dict | None:
+    """The model asks for its subagents, then for a command and then for a file, if it has the tools."""
+    folder = ollama.tool_folders.get(body["model"])
     tools = {tool["function"]["name"]: tool["function"]["parameters"] for tool in body.get("tools", [])}
     done = sum(message["role"] == "tool" for message in body["messages"])
-    name = ("shell", "write", None)[min(done, 2)]
-    if not folder or name not in tools:
+    subagents = () if is_subagent(body) else ollama.subagents.get(body["model"], ())
+    steps = [("subagent", agent) for agent in subagents] + [("shell", None), ("write", None)]
+    steps = [step for step in steps if step[0] in tools]
+    if not folder or done >= len(steps):
         return None
+    name, agent = steps[done]
     arguments = dict.fromkeys(tools[name].get("required", []), "test")
-    if name == "shell":
+    if name == "subagent":
+        arguments |= {"agent": agent, "prompt": SUBAGENT_TASK}
+    elif name == "shell":
         arguments["command"] = f"touch '{folder}/command.txt'"
     else:
         arguments |= {field: f"{folder}/written.txt" for field in arguments if "ath" in field}
@@ -24,8 +41,8 @@ def _tool_call(body: dict, folders: dict) -> dict | None:
     return {"index": 0, "id": f"c{done}", "type": "function", "function": function}
 
 
-def chat_completions(body: dict, folders: dict) -> list[str]:
-    call = _tool_call(body, folders)
+def chat_completions(body: dict, ollama: FakeOllama) -> list[str]:
+    call = _tool_call(body, ollama)
     delta = {"role": "assistant", "tool_calls": [call]} if call else {"role": "assistant", "content": "ok"}
     choices = [{"index": 0, "delta": delta}]
     choices.append({"index": 0, "delta": {}, "finish_reason": "tool_calls" if call else "stop"})
@@ -34,7 +51,7 @@ def chat_completions(body: dict, folders: dict) -> list[str]:
     return [*chunks, "data: [DONE]\n\n"]
 
 
-def anthropic_messages(body: dict, _folders: dict) -> list[str]:
+def anthropic_messages(body: dict, _ollama: FakeOllama) -> list[str]:
     usage = {"input_tokens": 5, "output_tokens": 1}
     message = {"id": "m", "type": "message", "role": "assistant", "model": body["model"]}
     message |= {"content": [], "usage": usage, "stop_reason": None, "stop_sequence": None}
@@ -49,7 +66,7 @@ def anthropic_messages(body: dict, _folders: dict) -> list[str]:
     ]
 
 
-def openai_responses(body: dict, _folders: dict) -> list[str]:
+def openai_responses(body: dict, _ollama: FakeOllama) -> list[str]:
     text = [{"type": "output_text", "text": "ok", "annotations": []}]
     item = {"id": "i", "type": "message", "role": "assistant", "status": "completed", "content": text}
     usage = {"input_tokens": 5, "output_tokens": 1, "total_tokens": 6}

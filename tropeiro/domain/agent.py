@@ -62,6 +62,14 @@ _PERMISSIONS = {
     ),
 }
 
+# Codex closes with an error when it cannot write to them, which the default may lead to.
+# opencode has no such option: it already reaches the other folders.
+_EXTRA_DIRECTORY_PERMISSIONS = {
+    Agent.OPENCODE: (),
+    Agent.CLAUDE: _PERMISSIONS[Agent.CLAUDE],
+    Agent.CODEX: (Permission.WORKSPACE, Permission.WORKSPACE_UNATTENDED),
+}
+
 
 def origins_for(agent: Agent) -> tuple[Origin, ...]:
     return _ORIGINS[agent]
@@ -76,3 +84,13 @@ def permissions_for(agent: Agent, origin: Origin) -> tuple[Permission, ...]:
         return _PERMISSIONS[agent]
     # The classifier behind the automatic mode needs a Claude model.
     return tuple(p for p in _PERMISSIONS[agent] if p is not Permission.AUTO)
+
+
+def accepts_worktree(agent: Agent, session: Session) -> bool:
+    """Claude Code and Codex create the copy themselves, and only for a new conversation."""
+    return agent in (Agent.CLAUDE, Agent.CODEX) and session is Session.NEW
+
+
+def extra_directory_permissions_for(agent: Agent) -> tuple[Permission, ...]:
+    """The permissions that accept folders besides the one of the project."""
+    return _EXTRA_DIRECTORY_PERMISSIONS[agent]

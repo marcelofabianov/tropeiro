@@ -4,6 +4,8 @@ import os
 import re
 import shlex
 import shutil
+import signal
+import subprocess
 import sys
 from collections.abc import Callable
 from enum import StrEnum
@@ -29,6 +31,8 @@ TERMINALS: dict[str, Callable[[str, list[str]], list[str]]] = {
 class LaunchFailure(StrEnum):
     AGENT_MISSING = "agent-missing"
     DIRECTORY_MISSING = "directory-missing"
+    EXTRA_DIRECTORY_MISSING = "extra-directory-missing"
+    GIT_MISSING = "git-missing"
     TERMINAL_MISSING = "terminal-missing"
     TERMINAL_FAILED = "terminal-failed"
 
@@ -57,6 +61,10 @@ def open_in_terminal(choice: LaunchChoice) -> LaunchFailure | None:
         return LaunchFailure.AGENT_MISSING
     if not Path(choice.directory).is_dir():
         return LaunchFailure.DIRECTORY_MISSING
+    if not all(Path(directory).is_dir() for directory in choice.extra_directories):
+        return LaunchFailure.EXTRA_DIRECTORY_MISSING
+    if choice.worktree and not is_in_git(choice.directory):
+        return LaunchFailure.GIT_MISSING
     terminal = next((name for name in TERMINALS if shutil.which(name)), None)
     if not terminal:
         return LaunchFailure.TERMINAL_MISSING
@@ -71,11 +79,31 @@ def open_in_terminal(choice: LaunchChoice) -> LaunchFailure | None:
 
 def become_agent(plan: LaunchPlan, directory: str) -> None:
     """Replaces this process with the agent."""
+    _prepare(plan, directory)
+    os.execvp(plan.command[0], plan.command)
+
+
+def run_agent(plan: LaunchPlan, directory: str) -> int:
+    """Waits for the agent, so that the caller can explain a failure before the terminal closes."""
+    _prepare(plan, directory)
+    # Ctrl+C belongs to the agent. A handler, unlike SIG_IGN, is not inherited by it.
+    previous = signal.signal(signal.SIGINT, lambda *_: None)
+    try:
+        return subprocess.run(plan.command, check=False).returncode
+    finally:
+        signal.signal(signal.SIGINT, previous)
+
+
+def is_in_git(directory: str) -> bool:
+    folder = Path(directory)
+    return any((parent / ".git").exists() for parent in (folder, *folder.parents))
+
+
+def _prepare(plan: LaunchPlan, directory: str) -> None:
     for name in plan.unset_env:
         os.environ.pop(name, None)
     os.environ.update(plan.set_env)
     os.chdir(directory)
-    os.execvp(plan.command[0], plan.command)
 
 
 def _node_version(folder: Path) -> list[int]:

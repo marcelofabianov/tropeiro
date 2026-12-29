@@ -72,6 +72,105 @@ def test_opens_saves_and_remembers(open_agents, terminal, backend, project):
     assert agents.directory == str(project)
 
 
+def test_a_recent_folder_is_chosen_in_the_list(open_agents, terminal, backend, project, tmp_path):
+    other = tmp_path / "<b>other & more"
+    other.mkdir()
+    for folder in (project, other):
+        backend.choices.save(LaunchChoice(Agent.CLAUDE, Origin.ACCOUNT, str(folder)))
+    agents = open_agents()
+    assert agents.recent.get_visible()
+    assert list(agents.recent.rows) == [str(other), str(project)]
+    assert agents.recent.rows[str(other)].get_title() == other.name
+    agents.recent.rows[str(project)].emit("activated")
+    assert agents.directory_row.get_subtitle() == str(project)
+    agents.open_button.emit("clicked")
+    assert terminal()[0] == f"--working-directory={project}"
+    assert backend.choices.load_recent_directories() == [str(project), str(other)]
+
+
+def test_without_recent_folders_there_is_no_list(open_agents):
+    assert not open_agents().recent.get_visible()
+
+
+def test_extra_folders_are_opened_and_remembered(open_agents, terminal, backend, project, tmp_path):
+    library, docs = tmp_path / "<b>library", tmp_path / "docs"
+    library.mkdir()
+    docs.mkdir()
+    agents = open_agents()
+    assert not agents.extra.get_visible()  # opencode
+    choose(agents, agents.agents, Agent.CLAUDE)
+    choose(agents, agents.origins, Origin.ACCOUNT)
+    agents.directory = str(project)
+    for folder in (library, docs, library, project):
+        agents.add_extra_directory(str(folder))
+    assert agents.extra.directories == (str(library), str(docs))
+    assert "pastas adicionais" in agents.destination.get_text()
+    agents.open_button.emit("clicked")
+    terminal()
+    assert backend.choices.load().last.extra_directories == (str(library), str(docs))
+
+    docs.rmdir()
+    agents = open_agents()
+    assert agents.extra.directories == (str(library),)
+    agents.extra.rows[str(library)][1].emit("clicked")
+    assert agents.extra.directories == ()
+    assert "pastas adicionais" not in agents.destination.get_text()
+
+
+def test_leaving_the_account_for_an_agent_without_one(open_agents):
+    agents = open_agents()
+    choose(agents, agents.agents, Agent.CLAUDE)
+    choose(agents, agents.origins, Origin.ACCOUNT)
+    choose(agents, agents.agents, Agent.OPENCODE)
+    assert agents.origins.value is Origin.OLLAMA
+    assert "Local" in agents.destination.get_text()
+
+
+def test_codex_needs_a_permission_that_writes(open_agents, terminal, backend, project, tmp_path):
+    agents = open_agents()
+    choose(agents, agents.agents, Agent.CODEX)
+    assert agents.extra.get_visible()
+    assert not agents.extra.get_sensitive()
+    assert "Gravar na pasta" in agents.extra.get_subtitle()
+    choose(agents, agents.permissions, Permission.WORKSPACE)
+    assert agents.extra.get_sensitive()
+    agents.directory = str(project)
+    agents.add_extra_directory(str(tmp_path))
+    choose(agents, agents.permissions, Permission.READ_ONLY)
+    agents.open_button.emit("clicked")
+    terminal()
+    assert backend.choices.load().last.extra_directories == ()
+
+
+def test_a_worktree_needs_git_and_a_new_session(open_agents, terminal, backend, project, tmp_path):
+    (tmp_path / "plain").mkdir()
+    (project / ".git").mkdir()
+    (project / "sub").mkdir()
+    for folder in (tmp_path / "plain", project / "sub"):
+        backend.choices.save(LaunchChoice(Agent.CLAUDE, Origin.ACCOUNT, str(folder)))
+    agents = open_agents()
+    assert agents.worktree.get_sensitive()
+    agents.recent.rows[str(tmp_path / "plain")].emit("activated")
+    assert not agents.worktree.get_sensitive()
+    assert "Git" in agents.worktree.get_subtitle()
+    agents.recent.rows[str(project / "sub")].emit("activated")
+    agents.worktree.set_active(True)
+    choose(agents, agents.sessions, Session.CONTINUE)
+    assert not agents.worktree.get_sensitive()
+    assert "conversa nova" in agents.worktree.get_subtitle()
+    assert not agents._read_choice().worktree
+    choose(agents, agents.sessions, Session.NEW)
+    agents.open_button.emit("clicked")
+    terminal()
+    assert backend.choices.load().last.worktree
+
+    agents = open_agents()
+    assert agents.worktree.get_active()
+    choose(agents, agents.agents, Agent.OPENCODE)
+    assert not agents.worktree.get_visible()
+    assert not agents._read_choice().worktree
+
+
 def test_account_warns_about_the_cloud(open_agents):
     agents = open_agents()
     choose(agents, agents.agents, Agent.CLAUDE)
@@ -122,6 +221,28 @@ def test_missing_folder_or_agent_is_reported(terminal, monkeypatch):
     assert agent_launcher.open_in_terminal(choice) is LaunchFailure.DIRECTORY_MISSING
     monkeypatch.setenv("PATH", "/does/not/exist")
     assert agent_launcher.open_in_terminal(choice) is LaunchFailure.AGENT_MISSING
+
+
+def test_a_missing_extra_folder_is_reported(terminal, project):
+    choice = LaunchChoice(Agent.CLAUDE, Origin.ACCOUNT, str(project), extra_directories=("/does/not/exist",))
+    assert agent_launcher.open_in_terminal(choice) is LaunchFailure.EXTRA_DIRECTORY_MISSING
+
+
+def test_a_worktree_without_git_is_reported(terminal, project):
+    choice = LaunchChoice(Agent.CLAUDE, Origin.ACCOUNT, str(project), worktree=True)
+    assert agent_launcher.open_in_terminal(choice) is LaunchFailure.GIT_MISSING
+
+
+@pytest.mark.parametrize(("code", "explains"), [(0, False), (1, True)])
+def test_a_worktree_that_fails_keeps_the_terminal_open(terminal, project, tmp_path, code, explains):
+    """Claude Code refuses a folder that is not trusted yet, and the terminal would close."""
+    agent = tmp_path / "bin" / "claude"
+    agent.write_text(f'#!/bin/sh\npwd; echo "$1"; exit {code}\n')
+    choice = LaunchChoice(Agent.CLAUDE, Origin.ACCOUNT, str(project), worktree=True)
+    result = run_entry_point(tmp_path / "data", "--enter-agent", encode_choice(choice))
+    assert result.stdout.splitlines()[:2] == [str(project), "--worktree"]
+    assert result.returncode == code
+    assert ("aceite confiar" in result.stderr) is explains
 
 
 def run_entry_point(data, *arguments):

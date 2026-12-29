@@ -9,6 +9,8 @@ from tropeiro.domain.agent import (
     Origin,
     Permission,
     Session,
+    accepts_worktree,
+    extra_directory_permissions_for,
     origins_for,
     permissions_for,
     sessions_for,
@@ -16,9 +18,13 @@ from tropeiro.domain.agent import (
 
 RECOMMENDED_CONTEXT_TOKENS = 64_000  # what Ollama recommends for agents
 
+_OPENCODE_MAIN_AGENTS = ("build", "plan")
+_OPENCODE_SUBAGENTS = ("general", "explore")
+# A project may bring other subagents, with rules of their own.
+_OPENCODE_CALLS = {"*": "deny"} | dict.fromkeys(_OPENCODE_SUBAGENTS, "allow")
 _OPENCODE_RULES = {  # "execute" runs scripts with network access, so it follows the others
-    Permission.ASK: {"edit": "ask", "bash": "ask", "execute": "ask"},
-    Permission.READ_ONLY: {"edit": "deny", "bash": "deny", "execute": "deny"},
+    Permission.ASK: {"edit": "ask", "bash": "ask", "execute": "ask", "task": _OPENCODE_CALLS},
+    Permission.READ_ONLY: {"edit": "deny", "bash": "deny", "execute": "deny", "task": _OPENCODE_CALLS},
 }
 _CLAUDE_MODES = {
     Permission.PLAN: "plan",
@@ -28,6 +34,8 @@ _CLAUDE_MODES = {
 }
 _CLAUDE_SESSIONS = {Session.CONTINUE: ("--continue",), Session.PICK: ("--resume",)}
 _CLAUDE_MODEL_ALIASES = ("FABLE", "OPUS", "SONNET", "HAIKU")
+# By default the copy would start from the main branch of the remote.
+_CLAUDE_WORKTREE = ("--worktree", "--settings", json.dumps({"worktree": {"baseRef": "head"}}))
 _CODEX_SESSIONS = {Session.CONTINUE: ("resume", "--last"), Session.PICK: ("resume",)}
 _CODEX_SANDBOX = {
     Permission.READ_ONLY: ("--sandbox", "read-only", "--ask-for-approval", "on-request"),
@@ -50,6 +58,8 @@ class LaunchChoice:
     permission: Permission = Permission.DEFAULT
     session: Session = Session.NEW
     context_tokens: int | None = None
+    extra_directories: tuple[str, ...] = ()
+    worktree: bool = False  # work on a copy made by Git
 
     def __post_init__(self) -> None:
         if self.origin not in origins_for(self.agent):
@@ -60,6 +70,10 @@ class LaunchChoice:
             raise InvalidChoiceError(f"{self.agent} does not accept {self.permission}")
         if self.session not in sessions_for(self.agent):
             raise InvalidChoiceError(f"{self.agent} does not accept {self.session}")
+        if self.extra_directories and self.permission not in extra_directory_permissions_for(self.agent):
+            raise InvalidChoiceError(f"{self.agent} does not accept other folders with {self.permission}")
+        if self.worktree and not accepts_worktree(self.agent, self.session):
+            raise InvalidChoiceError(f"{self.agent} does not accept a worktree with {self.session}")
 
     @property
     def effort_value(self) -> str | None:
@@ -81,6 +95,10 @@ def has_enough_context(context_tokens: int | None) -> bool:
 def build_plan(choice: LaunchChoice, api_url: str) -> LaunchPlan:
     builders = {Agent.OPENCODE: _plan_opencode, Agent.CLAUDE: _plan_claude, Agent.CODEX: _plan_codex}
     return builders[choice.agent](choice, api_url)
+
+
+def _add_directories(choice: LaunchChoice) -> list[str]:
+    return [item for directory in choice.extra_directories for item in ("--add-dir", directory)]
 
 
 def _plan_opencode(choice: LaunchChoice, api_url: str) -> LaunchPlan:
@@ -112,16 +130,27 @@ def _opencode_config(choice: LaunchChoice, api_url: str) -> dict:
         },
         # While starting, opencode may swap the default model for another one it loaded first,
         # even from the cloud. Pinning the agents and allowing only Ollama prevents that.
-        "agent": {name: {"model": f"ollama/{model}"} for name in ("build", "plan")},
+        "agent": {name: {"model": f"ollama/{model}"} for name in _OPENCODE_MAIN_AGENTS},
         "enabled_providers": ["ollama"],
     }
     if choice.permission in _OPENCODE_RULES:
-        config["permission"] = _OPENCODE_RULES[choice.permission]
+        _restrict_opencode(config, choice.permission)
     return config
 
 
+def _restrict_opencode(config: dict, permission: Permission) -> None:
+    """The rules of each agent win over the general ones, and the project may bring its own."""
+    rules = _OPENCODE_RULES[permission]
+    config["permission"] = rules
+    config["default_agent"] = _OPENCODE_MAIN_AGENTS[0]
+    for name in (*_OPENCODE_MAIN_AGENTS, *_OPENCODE_SUBAGENTS):
+        config["agent"].setdefault(name, {})["permission"] = rules
+    # It only searches: asking would give it tools that it does not have.
+    config["agent"]["explore"]["permission"] = _OPENCODE_RULES[Permission.READ_ONLY]
+
+
 def _plan_claude(choice: LaunchChoice, api_url: str) -> LaunchPlan:
-    command = ["claude"]
+    command = ["claude", *(_CLAUDE_WORKTREE if choice.worktree else ())]
     if choice.model:
         command += ["--model", choice.model]
     if choice.effort_value in reasoning.CLAUDE_EFFORTS:
@@ -129,6 +158,7 @@ def _plan_claude(choice: LaunchChoice, api_url: str) -> LaunchPlan:
     if choice.permission in _CLAUDE_MODES:
         command += ["--permission-mode", _CLAUDE_MODES[choice.permission]]
     command += _CLAUDE_SESSIONS.get(choice.session, ())
+    command += _add_directories(choice)
     if choice.origin is Origin.ACCOUNT:
         return LaunchPlan(command)
     # These would send the conversation to another service.
@@ -157,6 +187,8 @@ def _claude_local_env(choice: LaunchChoice, api_url: str) -> dict[str, str]:
 
 def _plan_codex(choice: LaunchChoice, api_url: str) -> LaunchPlan:
     command = ["codex", *_CODEX_SESSIONS.get(choice.session, ())]
+    if choice.worktree:
+        command.append("--worktree")
     env = {}
     if choice.origin is Origin.OLLAMA:
         # The background server of Codex would not see the options of this launch.
@@ -169,4 +201,5 @@ def _plan_codex(choice: LaunchChoice, api_url: str) -> LaunchPlan:
     if choice.effort_value:
         command += ["-c", f'model_reasoning_effort="{choice.effort_value}"']
     command += _CODEX_SANDBOX.get(choice.permission, ())
+    command += _add_directories(choice)
     return LaunchPlan(command, env)

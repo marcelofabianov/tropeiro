@@ -39,12 +39,25 @@ def test_opencode_cannot_fall_back_to_the_cloud():
 
 @pytest.mark.parametrize(("permission", "answer"), [(Permission.ASK, "ask"), (Permission.READ_ONLY, "deny")])
 def test_opencode_permission_covers_scripts_too(permission, answer):
-    rules = opencode_config(permission=permission)["permission"]
-    assert rules == {"edit": answer, "bash": answer, "execute": answer}
+    config = opencode_config(permission=permission)
+    rules = config["permission"]
+    assert {rules[name] for name in ("edit", "bash", "execute")} == {answer}
+    assert rules["task"] == {"*": "deny", "general": "allow", "explore": "allow"}
+    # The rules of an agent win over the general ones, and a project may bring its own.
+    assert {name: agent["permission"] for name, agent in config["agent"].items()} == {
+        "build": rules,
+        "plan": rules,
+        "general": rules,
+        "explore": opencode_config(permission=Permission.READ_ONLY)["permission"],
+    }
+    assert config["default_agent"] == "build"
 
 
 def test_opencode_default_permission_follows_the_user_file():
-    assert "permission" not in opencode_config()
+    config = opencode_config()
+    assert "permission" not in config
+    assert "default_agent" not in config
+    assert not any("permission" in agent for agent in config["agent"].values())
 
 
 def test_opencode_arguments():
@@ -82,6 +95,22 @@ def test_local_claude_stays_local():
     assert env["MAX_THINKING_TOKENS"] == "0"
     assert models | {env["CLAUDE_CODE_SUBAGENT_MODEL"]} == {"q:1"}
     assert {"CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX"} < set(result.unset_env)
+
+
+def test_extra_directories_reach_the_agent():
+    folders = {"extra_directories": ("/lib", "/my docs")}
+    options = ["--add-dir", "/lib", "--add-dir", "/my docs"]
+    claude = plan(Agent.CLAUDE, Origin.ACCOUNT, permission=Permission.PLAN, **folders).command
+    assert claude == ["claude", "--permission-mode", "plan", *options]
+    codex = plan(Agent.CODEX, Origin.ACCOUNT, permission=Permission.WORKSPACE, **folders).command
+    assert codex == ["codex", *SAFE_SANDBOX, "on-request", *options]
+
+
+def test_a_worktree_starts_from_the_current_commit():
+    claude = plan(Agent.CLAUDE, Origin.ACCOUNT, worktree=True).command
+    assert claude[:3] == ["claude", "--worktree", "--settings"]
+    assert json.loads(claude[3]) == {"worktree": {"baseRef": "head"}}
+    assert plan(Agent.CODEX, Origin.ACCOUNT, worktree=True).command == ["codex", "--worktree"]
 
 
 def test_on_becomes_a_named_effort():
@@ -123,6 +152,17 @@ def test_automatic_mode_needs_a_claude_model():
         (Agent.CLAUDE, Origin.OLLAMA, {"permission": Permission.AUTO}),
         (Agent.CODEX, Origin.ACCOUNT, {"permission": Permission.PLAN}),
         (Agent.OPENCODE, Origin.OLLAMA, {"session": Session.PICK}),
+        (Agent.OPENCODE, Origin.OLLAMA, {"extra_directories": ("/lib",)}),
+        (Agent.OPENCODE, Origin.OLLAMA, {"worktree": True}),
+        (Agent.CLAUDE, Origin.ACCOUNT, {"worktree": True, "session": Session.CONTINUE}),
+        (Agent.CODEX, Origin.ACCOUNT, {"worktree": True, "session": Session.PICK}),
+        # Codex closes with an error when it cannot write to them.
+        (Agent.CODEX, Origin.ACCOUNT, {"extra_directories": ("/lib",)}),
+        (
+            Agent.CODEX,
+            Origin.ACCOUNT,
+            {"extra_directories": ("/lib",), "permission": Permission.READ_ONLY},
+        ),
     ],
 )
 def test_invalid_choices_do_not_exist(agent, origin, options):
