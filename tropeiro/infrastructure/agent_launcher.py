@@ -13,6 +13,7 @@ from gi.repository import Gio, GLib
 
 from tropeiro.domain.agent import Agent
 from tropeiro.domain.launch import LaunchChoice, LaunchPlan
+from tropeiro.infrastructure.choice_store import encode_choice
 
 ENTRY_POINT = Path(__file__).resolve().parents[2] / "scripts" / "tropeiro"
 ENTER_AGENT_FLAG = "--enter-agent"
@@ -47,7 +48,11 @@ def installed_agents() -> list[Agent]:
 
 
 def open_in_terminal(choice: LaunchChoice) -> LaunchFailure | None:
-    """The terminal runs our entry point, which reads the saved choice and becomes the agent."""
+    """The terminal runs our entry point, which becomes the agent.
+
+    The choice goes along: read from the database, it could already be the one of another launch,
+    and a local project would open in the cloud.
+    """
     if choice.agent not in installed_agents():
         return LaunchFailure.AGENT_MISSING
     if not Path(choice.directory).is_dir():
@@ -55,7 +60,7 @@ def open_in_terminal(choice: LaunchChoice) -> LaunchFailure | None:
     terminal = next((name for name in TERMINALS if shutil.which(name)), None)
     if not terminal:
         return LaunchFailure.TERMINAL_MISSING
-    command = [sys.executable, str(ENTRY_POINT), ENTER_AGENT_FLAG]
+    command = [sys.executable, str(ENTRY_POINT), ENTER_AGENT_FLAG, encode_choice(choice)]
     try:
         arguments = TERMINALS[terminal](choice.directory, command)
         Gio.Subprocess.new([terminal, *arguments], Gio.SubprocessFlags.NONE)
