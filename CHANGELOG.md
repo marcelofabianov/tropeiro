@@ -10,6 +10,8 @@ Antes da 1.0.0, o que seria uma versão maior sobe a menor. Cada mudança entra 
 
 ## [Não lançado]
 
+## [1.1.0] - 2026-12-30
+
 ### Novo
 
 - **Abrir em:** em **Abrir agente**, escolha onde o agente abre: Tilix, Ghostty, Ptyxis, Herdr ou Orca. A lista mostra os que estão instalados, e a escolha fica salva em cada agente e nos perfis. **Automático** continua usando o primeiro terminal encontrado.
@@ -62,7 +64,8 @@ Primeira versão.
 - **Dados salvos:** favoritos, configurações e escolhas de cada agente ficam em um banco SQLite, em `~/.local/share/tropeiro/tropeiro.db`.
 - **Atalho no menu do GNOME:** criado por `make install`.
 
-[Não lançado]: https://github.com/marcelofabianov/tropeiro/compare/v1.0.0...develop
+[Não lançado]: https://github.com/marcelofabianov/tropeiro/compare/v1.1.0...develop
+[1.1.0]: https://github.com/marcelofabianov/tropeiro/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/marcelofabianov/tropeiro/compare/v0.2.1...v1.0.0
 [0.2.1]: https://github.com/marcelofabianov/tropeiro/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/marcelofabianov/tropeiro/compare/v0.1.0...v0.2.0
