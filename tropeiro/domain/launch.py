@@ -15,6 +15,7 @@ from tropeiro.domain.agent import (
     permissions_for,
     sessions_for,
 )
+from tropeiro.domain.place import Place
 
 RECOMMENDED_CONTEXT_TOKENS = 64_000  # what Ollama recommends for agents
 
@@ -60,6 +61,7 @@ class LaunchChoice:
     context_tokens: int | None = None
     extra_directories: tuple[str, ...] = ()
     worktree: bool = False  # work on a copy made by Git
+    place: Place = Place.AUTOMATIC
 
     def __post_init__(self) -> None:
         if self.origin not in origins_for(self.agent):

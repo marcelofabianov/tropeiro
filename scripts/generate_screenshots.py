@@ -16,6 +16,7 @@ from tropeiro.domain.agent import Agent, Origin, Permission  # noqa: E402
 from tropeiro.domain.catalog import CatalogModel, ModelVariant  # noqa: E402
 from tropeiro.domain.fitness import Hardware  # noqa: E402
 from tropeiro.domain.launch import LaunchChoice  # noqa: E402
+from tropeiro.domain.place import Place  # noqa: E402
 from tropeiro.infrastructure.database import open_database  # noqa: E402
 from tropeiro.infrastructure.gpu import Gpu  # noqa: E402
 from tropeiro.infrastructure.journal import ServiceJournal  # noqa: E402
@@ -159,6 +160,7 @@ def capture_library(window: MainWindow) -> None:
 
 def capture_agents(window: MainWindow) -> None:
     agent_window.installed_agents = lambda: list(Agent)
+    agent_window.installed_places = lambda: list(Place)
     agent_window.is_in_git = lambda _folder: True
     window.backend.choices.load_recent_directories = lambda: [FOLDER, API]
     window.agent_row.emit("activated")

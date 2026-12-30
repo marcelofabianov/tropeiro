@@ -63,6 +63,11 @@ Cada onda é entregue e testada antes de a próxima começar.
 - [x] Pastas adicionais
 - [x] Worktree do Git
 
+## Onda 9: onde abrir (em andamento)
+
+- [x] Escolher o terminal, o Herdr ou o Orca
+- [ ] VS Code, com uma extensão própria
+
 ## Fora do escopo
 
 Chat: o terminal já resolve, e a janela deve continuar simples.

@@ -13,7 +13,7 @@ from tests.support.gtk import find_window, wait_until
 from tropeiro import app as command_line
 from tropeiro.domain.agent import Agent, Origin, Permission, Session
 from tropeiro.domain.launch import LaunchChoice
-from tropeiro.infrastructure import agent_launcher
+from tropeiro.infrastructure import agent_launcher, terminals
 from tropeiro.infrastructure.agent_launcher import ENTRY_POINT, LaunchFailure
 from tropeiro.infrastructure.choice_store import decode_choice, encode_choice
 from tropeiro.infrastructure.ollama_api import OllamaApi
@@ -211,26 +211,28 @@ def test_account_works_without_ollama(open_agents):
 
 def test_without_a_terminal_the_window_stays(open_agents, monkeypatch):
     agents = open_agents()
-    monkeypatch.setattr(agent_launcher, "TERMINALS", {"no-such-terminal": None})
+    monkeypatch.setattr(terminals, "TERMINALS", {"no-such-terminal": None})
     agents.open_button.emit("clicked")
+    assert not agents.open_button.get_sensitive()  # a second click would open it twice
+    assert ready(agents)
     assert find_window(AgentWindow) is agents
 
 
 def test_missing_folder_or_agent_is_reported(terminal, monkeypatch):
     choice = LaunchChoice(Agent.CLAUDE, Origin.ACCOUNT, "/does/not/exist")
-    assert agent_launcher.open_in_terminal(choice) is LaunchFailure.DIRECTORY_MISSING
+    assert agent_launcher.open_agent(choice) is LaunchFailure.DIRECTORY_MISSING
     monkeypatch.setenv("PATH", "/does/not/exist")
-    assert agent_launcher.open_in_terminal(choice) is LaunchFailure.AGENT_MISSING
+    assert agent_launcher.open_agent(choice) is LaunchFailure.AGENT_MISSING
 
 
 def test_a_missing_extra_folder_is_reported(terminal, project):
     choice = LaunchChoice(Agent.CLAUDE, Origin.ACCOUNT, str(project), extra_directories=("/does/not/exist",))
-    assert agent_launcher.open_in_terminal(choice) is LaunchFailure.EXTRA_DIRECTORY_MISSING
+    assert agent_launcher.open_agent(choice) is LaunchFailure.EXTRA_DIRECTORY_MISSING
 
 
 def test_a_worktree_without_git_is_reported(terminal, project):
     choice = LaunchChoice(Agent.CLAUDE, Origin.ACCOUNT, str(project), worktree=True)
-    assert agent_launcher.open_in_terminal(choice) is LaunchFailure.GIT_MISSING
+    assert agent_launcher.open_agent(choice) is LaunchFailure.GIT_MISSING
 
 
 @pytest.mark.parametrize(("code", "explains"), [(0, False), (1, True)])

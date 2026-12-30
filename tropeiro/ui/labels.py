@@ -12,9 +12,10 @@ from tropeiro.domain.agent import (
 )
 from tropeiro.domain.fitness import BestFit, Fitness, Hardware
 from tropeiro.domain.launch import LaunchChoice, has_enough_context
+from tropeiro.domain.place import Place
 from tropeiro.domain.profile import Profile
 from tropeiro.domain.service import ServiceState
-from tropeiro.infrastructure.agent_launcher import TERMINALS, LaunchFailure
+from tropeiro.infrastructure.agent_launcher import LaunchFailure
 from tropeiro.ui.formatting import format_size
 
 _TOKENS_PER_THOUSAND = 1000
@@ -30,6 +31,20 @@ SERVICE_STATES = {  # (title, description)
 }
 AGENTS = {Agent.OPENCODE: "opencode", Agent.CLAUDE: "Claude Code", Agent.CODEX: "Codex"}
 COMPANIES = {Agent.CLAUDE: "Anthropic", Agent.CODEX: "OpenAI"}
+PLACES = {
+    Place.AUTOMATIC: "Automático",
+    Place.TILIX: "Tilix",
+    Place.GHOSTTY: "Ghostty",
+    Place.PTYXIS: "Ptyxis",
+    Place.HERDR: "Herdr",
+    Place.ORCA: "Orca",
+}
+_TERMINALS = "Tilix, Ghostty ou Ptyxis"
+_PLACE_EXPLANATIONS = {
+    Place.AUTOMATIC: f"O primeiro terminal encontrado: {_TERMINALS}.",
+    Place.HERDR: "Em uma aba nova, na pasta. Se ele estiver fechado, abre antes em um terminal.",
+    Place.ORCA: "Se a pasta ainda não estiver no Orca, ela entra na lista de projetos dele.",
+}
 ACCOUNT_DEFAULT_MODEL = "Padrão da conta"
 EFFORTS = {
     None: "Padrão do modelo",
@@ -122,6 +137,14 @@ def describe_extra_directories(agent: Agent, permission: Permission) -> str:
     return f"Só com a permissão {names}."
 
 
+def name_place(place: Place, installed: bool) -> str:
+    return PLACES[place] if installed else f"{PLACES[place]} (não encontrado)"
+
+
+def describe_place(place: Place) -> str:
+    return _PLACE_EXPLANATIONS.get(place, "Em uma janela do terminal.")
+
+
 def describe_worktree(agent: Agent, session: Session, in_git: bool) -> str:
     if not in_git:
         return "Só em uma pasta com Git."
@@ -153,7 +176,9 @@ def describe_profile(choice: LaunchChoice) -> str:
     local = choice.origin is Origin.OLLAMA
     destination = "Local" if local else f"Nuvem: {COMPANIES[choice.agent]}"
     model = choice.model or ACCOUNT_DEFAULT_MODEL
-    return f"{AGENTS[choice.agent]} · {model} · {destination}\n{choice.directory}{_describe_folders(choice)}"
+    place = "" if choice.place is Place.AUTOMATIC else f" · {PLACES[choice.place]}"
+    title = f"{AGENTS[choice.agent]} · {model} · {destination}{place}"
+    return f"{title}\n{choice.directory}{_describe_folders(choice)}"
 
 
 def _describe_folders(choice: LaunchChoice) -> str:
@@ -215,11 +240,13 @@ def describe_destination(
 
 
 def describe_failure(failure: LaunchFailure, choice: LaunchChoice) -> str:
+    place = "O terminal" if choice.place is Place.AUTOMATIC else PLACES[choice.place]
     return {
         LaunchFailure.AGENT_MISSING: f"{AGENTS[choice.agent]} não foi encontrado.",
         LaunchFailure.DIRECTORY_MISSING: f"A pasta não existe mais: {choice.directory}",
         LaunchFailure.EXTRA_DIRECTORY_MISSING: "Uma das pastas adicionais não existe mais.",
         LaunchFailure.GIT_MISSING: f"A cópia separada precisa de uma pasta com Git: {choice.directory}",
-        LaunchFailure.TERMINAL_MISSING: f"Nenhum terminal encontrado ({', '.join(TERMINALS)}).",
-        LaunchFailure.TERMINAL_FAILED: "Não foi possível abrir o terminal.",
+        LaunchFailure.TERMINAL_MISSING: f"Nenhum terminal encontrado ({_TERMINALS}).",
+        LaunchFailure.PLACE_MISSING: f"{place} não foi encontrado. Escolha outro em “Abrir em”.",
+        LaunchFailure.PLACE_FAILED: f"{place} não respondeu. Confira se ele abre e tente de novo.",
     }[failure]

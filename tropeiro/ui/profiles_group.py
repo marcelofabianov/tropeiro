@@ -1,4 +1,4 @@
-"""Saved profiles, each one a click away from the terminal."""
+"""Saved profiles, each one a click away from the agent."""
 
 from collections.abc import Callable, Sequence
 
@@ -24,7 +24,7 @@ class ProfilesGroup(Adw.PreferencesGroup):
         self.set_visible(bool(profiles))
 
     def _add_row(self, profile: Profile) -> tuple[Adw.ActionRow, Gtk.Button]:
-        row = Adw.ActionRow(use_markup=False, activatable=True, tooltip_text="Abrir no terminal")
+        row = Adw.ActionRow(use_markup=False, activatable=True, tooltip_text="Abrir o agente")
         row.set_title(profile.name)
         row.set_subtitle(describe_profile(profile.choice))
         row.connect("activated", lambda _row: self._on_open(profile))

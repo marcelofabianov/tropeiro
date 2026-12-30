@@ -8,6 +8,7 @@ import pytest
 from tropeiro.domain.agent import Agent, Origin, Permission, Session
 from tropeiro.domain.catalog import CatalogModel
 from tropeiro.domain.launch import LaunchChoice
+from tropeiro.domain.place import Place
 from tropeiro.infrastructure.catalog_store import CatalogStore
 from tropeiro.infrastructure.choice_store import ChoiceStore, decode_choice, encode_choice
 from tropeiro.infrastructure.database import _MIGRATIONS, open_database
@@ -36,9 +37,14 @@ def test_keeps_the_choice_of_each_agent(file):
     assert saved.by_agent == {Agent.CLAUDE: claude, Agent.CODEX: codex}
 
 
-def test_keeps_the_extra_directories_and_the_worktree(file):
+def test_keeps_the_folders_the_worktree_and_the_place(file):
     choice = LaunchChoice(
-        Agent.CLAUDE, Origin.ACCOUNT, "/a", extra_directories=("/lib", "/my 'docs'"), worktree=True
+        Agent.CLAUDE,
+        Origin.ACCOUNT,
+        "/a",
+        extra_directories=("/lib", "/my 'docs'"),
+        worktree=True,
+        place=Place.ORCA,
     )
     database = open_database(file)
     ChoiceStore(database).save(choice)
@@ -138,6 +144,31 @@ def test_a_file_of_the_first_version_keeps_its_data(file):
     database = open_database(file)
     assert CatalogStore(database).favorites == {"a"}
     assert ProfileStore(database).load() == []
+
+
+def test_what_version_1_0_0_saved_opens_as_before(file):
+    file.parent.mkdir()
+    old = sqlite3.connect(file)
+    old.executescript(f"{' '.join(_MIGRATIONS[:5])} PRAGMA user_version = 5;")
+    columns = "agent, origin, directory, permission, session, extra_directories, worktree"
+    values = "'claude', 'account', '/a', 'plan', 'new', '[\"/b\"]', 1"
+    old.executescript(
+        f"INSERT INTO agent_choice ({columns}) VALUES ({values});"
+        f"INSERT INTO profile (name, {columns}) VALUES ('Site', {values});"
+    )
+    old.close()
+    choice = LaunchChoice(
+        Agent.CLAUDE,
+        Origin.ACCOUNT,
+        "/a",
+        permission=Permission.PLAN,
+        extra_directories=("/b",),
+        worktree=True,
+        place=Place.AUTOMATIC,
+    )
+    database = open_database(file)
+    assert ChoiceStore(database).load().last == choice
+    assert [(item.name, item.choice) for item in ProfileStore(database).load()] == [("Site", choice)]
 
 
 def test_damaged_file_is_set_aside(file):

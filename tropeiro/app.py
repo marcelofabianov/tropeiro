@@ -3,13 +3,13 @@
 import sys
 from contextlib import suppress
 
-from tropeiro.domain.launch import LaunchPlan, build_plan
+from tropeiro.domain.launch import LaunchChoice, LaunchPlan, build_plan
 from tropeiro.infrastructure.agent_launcher import (
     ENTER_AGENT_FLAG,
     become_agent,
     extend_path,
     installed_agents,
-    open_in_terminal,
+    open_agent,
     run_agent,
 )
 from tropeiro.infrastructure.choice_store import ChoiceStore, decode_choice
@@ -18,7 +18,7 @@ from tropeiro.infrastructure.ollama_api import DEFAULT_URL
 from tropeiro.infrastructure.profile_store import ProfileStore
 from tropeiro.infrastructure.shortcut import OPEN_PROFILE_FLAG, Shortcut
 from tropeiro.ui.application import Application
-from tropeiro.ui.labels import list_menu_actions
+from tropeiro.ui.labels import describe_failure, list_menu_actions
 
 OPEN_LAST_AGENT_FLAG = "--open-last-agent"
 INSTALL_SHORTCUT_FLAG = "--install-shortcut"
@@ -28,13 +28,13 @@ def main(arguments: list[str]) -> int:
     extend_path()
     if ENTER_AGENT_FLAG in arguments:
         return enter_agent(values_after(ENTER_AGENT_FLAG, arguments))
-    if OPEN_LAST_AGENT_FLAG in arguments and open_last_agent():
-        return 0
     if INSTALL_SHORTCUT_FLAG in arguments:
         return install_shortcut()
-    if OPEN_PROFILE_FLAG in arguments and open_profile(values_after(OPEN_PROFILE_FLAG, arguments)):
-        return 0
-    return Application().run([])
+    if OPEN_LAST_AGENT_FLAG in arguments:
+        return open_or_explain(ChoiceStore(open_database()).load().last)
+    if OPEN_PROFILE_FLAG in arguments:
+        return open_or_explain(pick_profile(values_after(OPEN_PROFILE_FLAG, arguments)))
+    return Application().open_window()
 
 
 def values_after(flag: str, arguments: list[str]) -> list[str]:
@@ -48,20 +48,21 @@ def install_shortcut() -> int:
     return 0
 
 
-def open_profile(values: list[str]) -> bool:
-    """Without the profile, or on failure, the caller opens the window instead."""
+def pick_profile(values: list[str]) -> LaunchChoice | None:
     database = open_database()
     profile = ProfileStore(database).find(int(values[0])) if values and values[0].isdecimal() else None
     if not profile:
-        return False
+        return None
     ChoiceStore(database).save(profile.choice)  # it becomes the last launch
-    return open_in_terminal(profile.choice) is None
+    return profile.choice
 
 
-def open_last_agent() -> bool:
-    """Without a saved choice, or on failure, the caller opens the window instead."""
-    choice = ChoiceStore(open_database()).load().last
-    return choice is not None and open_in_terminal(choice) is None
+def open_or_explain(choice: LaunchChoice | None) -> int:
+    """Without a choice, or on failure, the window opens instead."""
+    failure = open_agent(choice) if choice else None
+    if choice and not failure:
+        return 0
+    return Application().open_window(describe_failure(failure, choice) if failure else "")
 
 
 def enter_agent(values: list[str]) -> int:
