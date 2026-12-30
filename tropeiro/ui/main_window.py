@@ -8,10 +8,12 @@ from functools import partial
 from gi.repository import Adw, GLib, Gtk
 
 from tropeiro.domain.agent import Origin
+from tropeiro.domain.launch import LaunchChoice
 from tropeiro.domain.model import LoadedModel
 from tropeiro.domain.profile import Profile
 from tropeiro.domain.service import ServiceState, ServiceStatus
-from tropeiro.infrastructure.agent_launcher import open_in_terminal
+from tropeiro.infrastructure.agent_launcher import LaunchFailure, open_agent
+from tropeiro.infrastructure.background import answer_later
 from tropeiro.infrastructure.catalog_store import CatalogStore
 from tropeiro.infrastructure.choice_store import ChoiceStore
 from tropeiro.infrastructure.database import open_database
@@ -28,11 +30,12 @@ from tropeiro.infrastructure.systemd import SystemdService
 from tropeiro.ui.agent_window import AgentWindow
 from tropeiro.ui.downloads_group import DownloadsGroup
 from tropeiro.ui.gpu_group import GpuGroup
-from tropeiro.ui.labels import SERVICE_STATES, describe_failure, list_menu_actions
+from tropeiro.ui.labels import PLACES, SERVICE_STATES, describe_failure, list_menu_actions
 from tropeiro.ui.library_window import LibraryWindow
 from tropeiro.ui.loaded_models_group import LoadedModelsGroup
 from tropeiro.ui.log_window import LogWindow
 from tropeiro.ui.models_window import ModelsWindow
+from tropeiro.ui.profile_window import ProfileWindow
 from tropeiro.ui.profiles_group import ProfilesGroup
 from tropeiro.ui.widgets import confirm_destructive, link_row, show_toast, with_header
 
@@ -106,7 +109,9 @@ class MainWindow(Adw.ApplicationWindow):
         self.downloads_group = DownloadsGroup(self.backend.downloads)
         self._finished_signal = self.backend.downloads.connect("finished", self._on_download_finished)
         self.loaded = LoadedModelsGroup(self.backend.api, partial(show_toast, self.toasts), self._read_models)
-        self.profiles_group = ProfilesGroup(self._open_profile, self._confirm_delete_profile)
+        self.profiles_group = ProfilesGroup(
+            self._open_profile, self._edit_profile, self._confirm_delete_profile
+        )
         self.profiles_group.show_profiles(self.backend.profiles.load())
         buttons = Gtk.Box(spacing=_BUTTON_SPACING, halign=Gtk.Align.CENTER)
         buttons.append(self.toggle_button)
@@ -159,6 +164,12 @@ class MainWindow(Adw.ApplicationWindow):
         backend = self.backend
         AgentWindow(self, backend.api, backend.choices, backend.profiles, self._on_profiles_changed).present()
 
+    def _edit_profile(self, profile: Profile) -> None:
+        backend = self.backend
+        ProfileWindow(
+            self, backend.api, backend.choices, backend.profiles, profile, self._on_profiles_changed
+        ).present()
+
     def _on_profiles_changed(self) -> None:
         profiles = self.backend.profiles.load()
         self.profiles_group.show_profiles(profiles)
@@ -176,9 +187,13 @@ class MainWindow(Adw.ApplicationWindow):
         except sqlite3.Error as error:
             show_toast(self.toasts, f"Não foi possível abrir o perfil: {error}")
             return
-        failure = open_in_terminal(profile.choice)
-        if failure:
-            show_toast(self.toasts, describe_failure(failure, profile.choice))
+        if profile.choice.place.may_be_slow:
+            show_toast(self.toasts, f"Abrindo no {PLACES[profile.choice.place]}…")
+        answer_later(partial(open_agent, profile.choice), partial(self._on_opened, profile.choice))
+
+    def _on_opened(self, choice: LaunchChoice, failure: LaunchFailure | None, error: str | None) -> None:
+        if failure or error:
+            show_toast(self.toasts, describe_failure(failure or LaunchFailure.PLACE_FAILED, choice))
 
     def _confirm_delete_profile(self, profile: Profile) -> None:
         body = f"{profile.name} sai da lista e do menu. A pasta do projeto e as conversas não são apagadas."

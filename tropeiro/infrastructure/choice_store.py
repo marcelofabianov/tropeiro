@@ -8,6 +8,7 @@ from pathlib import Path
 
 from tropeiro.domain.agent import Agent, Origin, Permission, Session
 from tropeiro.domain.launch import LaunchChoice
+from tropeiro.domain.place import Place
 
 _FIELDS = tuple(item.name for item in fields(LaunchChoice))
 CHOICE_COLUMNS = ", ".join(_FIELDS)
@@ -75,6 +76,7 @@ def parse_choice(row: sqlite3.Row | Mapping) -> LaunchChoice | None:
             "session": Session(row["session"]),
             "extra_directories": tuple(map(str, json.loads(row["extra_directories"]))),
             "worktree": bool(row["worktree"]),
+            "place": Place(row["place"]),
         }
         return LaunchChoice(**{name: row[name] for name in _FIELDS} | typed)
     except (ValueError, TypeError):

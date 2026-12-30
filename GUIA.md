@@ -131,7 +131,7 @@ A conta soma 20% ao tamanho do arquivo, para a conversa, e reserva 10% da GPU e 
 
 ## Abrir um agente de código
 
-O aplicativo abre o opencode, o Claude Code ou o Codex no terminal, já configurado. Só aparecem os que estão instalados. Ele usa o primeiro terminal que encontrar entre Tilix, Ghostty e Ptyxis.
+O aplicativo abre o opencode, o Claude Code ou o Codex, já configurado. Só aparecem os que estão instalados. Em **Abrir em**, você escolhe [onde ele abre](#onde-abrir).
 
 1. Clique em **Abrir agente**.
 2. Escolha o agente, as opções e a pasta do projeto. O texto acima do botão diz se a conversa fica no seu computador ou vai para a nuvem.
@@ -213,28 +213,47 @@ A cópia parte do último commit da sua branch. **O que você ainda não salvou 
 
 O opencode não tem essa opção.
 
+### Onde abrir
+
+Em **Abrir em**, escolha o programa que recebe o agente. A lista só mostra os que estão instalados.
+
+| Opção | O que acontece |
+|---|---|
+| **Automático** | Usa o primeiro terminal encontrado, nesta ordem: Tilix, Ghostty e Ptyxis |
+| **Tilix, Ghostty ou Ptyxis** | Abre em uma janela do terminal escolhido |
+| **Herdr** | Abre em uma aba nova, no workspace da pasta. Se o Herdr estiver fechado, o Tropeiro o abre antes em um terminal |
+| **Orca** | Abre em um terminal do projeto. Se o Orca estiver fechado, ele é aberto antes, o que leva alguns segundos |
+
+- **Pasta nova no Orca:** ela entra na lista de projetos dele. Para tirá-la de lá, use o próprio Orca.
+- **O lugar não muda as proteções:** o modelo local e as permissões valem do mesmo jeito em todos.
+- **Se o programa escolhido não abrir,** o Tropeiro avisa e não abre em outro.
+
 ### Repetir a última abertura
 
-As escolhas de cada agente ficam salvas. Para repetir a última sem abrir a janela, clique com o botão direito no ícone do aplicativo e escolha **Abrir o último agente**. Se algo impedir, como uma pasta apagada, a janela principal se abre.
+As escolhas de cada agente ficam salvas. Para repetir a última sem abrir a janela, clique com o botão direito no ícone do aplicativo e escolha **Abrir o último agente**. Se algo impedir, como uma pasta apagada, a janela principal se abre e mostra o motivo.
 
 ## Salvar perfis
 
-Um perfil guarda com um nome todas as escolhas de **Abrir agente**: agente, modelo, raciocínio, permissões, conversa e pasta.
+Um perfil guarda com um nome todas as escolhas de **Abrir agente**: agente, modelo, raciocínio, permissões, conversa, pastas e onde abrir.
 
 1. Em **Abrir agente**, faça as escolhas e clique em **Salvar como perfil**.
 2. Confira o nome, que já vem com o da pasta, e clique em **Salvar**.
 
    <img src="_docs/imagens/salvar-perfil.png" width="420" alt="Janela que pede o nome do perfil">
 
-Os perfis aparecem na janela principal. Cada um mostra o agente, o modelo, a pasta e se a conversa é local ou vai para a nuvem.
+Os perfis aparecem na janela principal, com o agente e o modelo. O ícone de nuvem marca os que enviam o conteúdo do projeto para uma empresa. Passe o mouse no perfil para ver a pasta e onde ele abre.
 
 <img src="_docs/imagens/perfis.png" width="300" alt="Janela principal com dois perfis">
 
 - **Abrir:** clique no perfil. Outra forma é clicar com o botão direito no ícone do aplicativo e escolher o nome. No menu, os que usam a nuvem têm "(nuvem)" ao lado.
-- **Alterar:** faça as escolhas de novo e salve com o mesmo nome. O aplicativo avisa que vai substituir.
+- **Editar:** clique no lápis, mude o que quiser, inclusive o nome, e clique em **Salvar alterações**. Fechar a janela sem salvar não muda nada.
 - **Apagar:** clique na lixeira e confirme. O projeto e as conversas não são apagados.
 
-Perfis com modelo local precisam do Ollama ligado. A janela principal avisa se ele estiver parado, mas o menu do ícone não. Se um perfil do menu não puder abrir, como quando a pasta foi apagada, a janela principal aparece.
+<img src="_docs/imagens/editar-perfil.png" width="420" alt="Janela para editar um perfil, com o nome e as escolhas">
+
+Se algo do perfil não existir mais, como a pasta ou o modelo, um aviso aparece no topo dessa janela. Com o Ollama parado, um perfil local pode ser editado, mas sem trocar de modelo.
+
+Perfis com modelo local precisam do Ollama ligado. A janela principal avisa se ele estiver parado, mas o menu do ícone não. Se um perfil do menu não puder abrir, como quando a pasta foi apagada, a janela principal aparece com o motivo.
 
 Abrir um perfil também o torna a última abertura, usada por **Abrir o último agente**.
 
@@ -266,7 +285,9 @@ O Tropeiro acessa a internet só para ler a lista de modelos em `ollama.com`. Qu
 | O bloco **GPU** não aparece | Só funciona com placas AMD que usam o driver `amdgpu` |
 | Um agente não aparece na lista | Confira se ele está instalado: rode o nome dele (`opencode`, `claude` ou `codex`) no terminal |
 | Os perfis não aparecem no botão direito | Rode `make install` na pasta do projeto |
-| "Nenhum terminal encontrado" | Instale o Tilix, o Ghostty ou o Ptyxis |
-| "A pasta não existe mais" | Escolha outra pasta em **Abrir agente** |
+| "Nenhum terminal encontrado" | Instale o Tilix, o Ghostty ou o Ptyxis, ou escolha o Orca em **Abrir em** |
+| "Herdr não foi encontrado", ou outro programa | Ele foi escolhido antes e não está mais instalado. Escolha outro em **Abrir em** ou, se for um perfil, edite-o pelo lápis |
+| "Orca não respondeu", ou outro programa | Abra o programa uma vez por fora do Tropeiro e tente de novo |
+| "A pasta não existe mais" | Escolha outra pasta em **Abrir agente** ou, se for um perfil, edite-o pelo lápis |
 | "A cópia separada precisa de uma pasta com Git" | Escolha uma pasta com Git ou desligue a **Cópia separada** |
-| "Uma das pastas adicionais não existe mais" | Abra **Abrir agente**, que já tira da lista as que sumiram, e salve o perfil de novo |
+| "Uma das pastas adicionais não existe mais" | Edite o perfil pelo lápis e salve: as que sumiram já saem da lista |

@@ -13,7 +13,7 @@ from tests.support.gtk import wait_until
 from tropeiro import app as command_line
 from tropeiro.domain.agent import Agent, Origin, Permission
 from tropeiro.domain.launch import LaunchChoice
-from tropeiro.infrastructure import agent_launcher
+from tropeiro.infrastructure import terminals
 from tropeiro.infrastructure.agent_launcher import ENTRY_POINT
 from tropeiro.infrastructure.shortcut import Shortcut
 from tropeiro.ui.labels import list_menu_actions
@@ -81,7 +81,7 @@ def test_the_name_is_required_and_replacing_is_announced(open_agents, backend, c
 
 
 def test_opens_in_the_terminal(show, terminal, backend, cloud):
-    row, _ = show("Site <b>&", cloud)
+    row, *_ = show("Site <b>&", cloud)
     assert row.get_title() == "Site <b>&"
     row.emit("activated")
     assert terminal()[0] == f"--working-directory={cloud.directory}"
@@ -90,23 +90,26 @@ def test_opens_in_the_terminal(show, terminal, backend, cloud):
 
 def test_a_local_profile_needs_ollama(show, terminal, backend, project, monkeypatch):
     opened = []
-    monkeypatch.setattr("tropeiro.ui.main_window.open_in_terminal", opened.append)
-    row, _ = show("local", LaunchChoice(Agent.CLAUDE, Origin.OLLAMA, str(project), "q:1"))
+    monkeypatch.setattr("tropeiro.ui.main_window.open_agent", opened.append)
+    row, *_ = show("local", LaunchChoice(Agent.CLAUDE, Origin.OLLAMA, str(project), "q:1"))
     row.emit("activated")
     assert opened == []
     assert backend.choices.load().last is None
 
 
-def test_a_failure_does_not_close_anything(show, window, cloud, monkeypatch):
-    monkeypatch.setattr(agent_launcher, "TERMINALS", {"no-such-terminal": None})
-    row, _ = show("Site", cloud)
+def test_a_failure_is_explained(show, window, terminal, cloud, monkeypatch):
+    messages = []
+    monkeypatch.setattr("tropeiro.ui.main_window.show_toast", lambda _overlay, text: messages.append(text))
+    monkeypatch.setattr(terminals, "TERMINALS", {"no-such-terminal": None})
+    row, *_ = show("Site", cloud)
     row.emit("activated")
-    assert window.get_visible()
+    assert wait_until(lambda: messages)
+    assert "Nenhum terminal encontrado" in messages[0]
 
 
 def test_deletes_after_confirming(show, window, backend, cloud):
     backend.shortcut.install([])
-    _, button = show("Site", cloud)
+    *_, button = show("Site", cloud)
     button.emit("clicked")
     answer(window, "cancel")
     assert backend.profiles.load()
@@ -182,4 +185,4 @@ def test_each_terminal_opens_its_own_profile(terminal, backend, cloud, project, 
 @pytest.mark.parametrize("values", [[], ["x"], ["99"]])
 def test_an_unknown_profile_leads_to_the_window(backend, monkeypatch, values):
     monkeypatch.setattr(command_line, "open_database", lambda: backend.database)
-    assert not command_line.open_profile(values)
+    assert command_line.pick_profile(values) is None

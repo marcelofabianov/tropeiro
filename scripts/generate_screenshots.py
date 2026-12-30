@@ -16,6 +16,7 @@ from tropeiro.domain.agent import Agent, Origin, Permission  # noqa: E402
 from tropeiro.domain.catalog import CatalogModel, ModelVariant  # noqa: E402
 from tropeiro.domain.fitness import Hardware  # noqa: E402
 from tropeiro.domain.launch import LaunchChoice  # noqa: E402
+from tropeiro.domain.place import Place  # noqa: E402
 from tropeiro.infrastructure.database import open_database  # noqa: E402
 from tropeiro.infrastructure.gpu import Gpu  # noqa: E402
 from tropeiro.infrastructure.journal import ServiceJournal  # noqa: E402
@@ -28,6 +29,7 @@ from tropeiro.ui.library_window import LibraryWindow  # noqa: E402
 from tropeiro.ui.log_window import LogWindow  # noqa: E402
 from tropeiro.ui.main_window import Backend, MainWindow  # noqa: E402
 from tropeiro.ui.models_window import ModelsWindow  # noqa: E402
+from tropeiro.ui.profile_window import ProfileWindow  # noqa: E402
 from tropeiro.ui.variants_window import VariantsWindow  # noqa: E402
 
 IMAGES = ROOT / "_docs" / "imagens"
@@ -159,6 +161,7 @@ def capture_library(window: MainWindow) -> None:
 
 def capture_agents(window: MainWindow) -> None:
     agent_window.installed_agents = lambda: list(Agent)
+    agent_window.installed_places = lambda: list(Place)
     agent_window.is_in_git = lambda _folder: True
     window.backend.choices.load_recent_directories = lambda: [FOLDER, API]
     window.agent_row.emit("activated")
@@ -201,6 +204,13 @@ def capture_profiles(window: MainWindow) -> None:
     window.backend.profiles.save("Revisar a API", LaunchChoice(Agent.CLAUDE, Origin.ACCOUNT, API, "opus"))
     window.profiles_group.show_profiles(window.backend.profiles.load())
     save_screenshot(window, IMAGES / "perfis.png")
+    _, edit, _ = window.profiles_group.rows["Meu site"]
+    edit.emit("clicked")
+    editor = find_window(ProfileWindow)
+    require(editor.save_button.get_sensitive)
+    editor.banner.set_revealed(False)  # the folder of the example does not exist
+    save_screenshot(editor, IMAGES / "editar-perfil.png")
+    editor.close()
 
 
 def capture_log(window: MainWindow) -> None:
