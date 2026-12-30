@@ -34,4 +34,4 @@ Diz se o modelo cabe na GPU e na memória. Não mede velocidade nem qualidade. N
 
 ## No código
 
-`domain/catalog.py`, `domain/fitness.py`, `infrastructure/library_site.py`, `infrastructure/model_downloads.py`, `infrastructure/catalog_store.py`, `ui/library_window.py` e `ui/variants_window.py`. Decisão na [ADR 002](../adr/002-biblioteca-e-sqlite.md). Testes em `tests/integration/test_library.py`, `tests/unit/test_catalog.py`, `tests/unit/test_fitness.py` e `tests/e2e/test_library_site.py`.
+`domain/catalog.py`, `domain/fitness.py`, `infrastructure/library_site.py`, `infrastructure/model_downloads.py`, `infrastructure/catalog_store.py`, `infrastructure/hardware.py`, `ui/library_window.py`, `ui/variants_window.py` e `ui/downloads_group.py`. Decisão na [ADR 002](../adr/002-biblioteca-e-sqlite.md). Testes em `tests/integration/test_library.py`, `tests/unit/test_catalog.py`, `tests/unit/test_fitness.py` e `tests/e2e/test_library_site.py`.

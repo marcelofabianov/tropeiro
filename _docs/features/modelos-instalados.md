@@ -4,7 +4,7 @@ Lista o que está no disco e apaga o que não é mais usado. [Como usar](../../G
 
 | Funcionalidade | Como se comporta |
 |---|---|
-| Lista | Do maior para o menor, com o tamanho de cada um |
+| Lista | Do maior para o menor, com o tamanho e o número de parâmetros |
 | Apagar | Remove o modelo do disco, depois de confirmar |
 
 ## Regras
