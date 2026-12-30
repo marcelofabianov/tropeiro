@@ -29,6 +29,7 @@ from tropeiro.ui.library_window import LibraryWindow  # noqa: E402
 from tropeiro.ui.log_window import LogWindow  # noqa: E402
 from tropeiro.ui.main_window import Backend, MainWindow  # noqa: E402
 from tropeiro.ui.models_window import ModelsWindow  # noqa: E402
+from tropeiro.ui.profile_window import ProfileWindow  # noqa: E402
 from tropeiro.ui.variants_window import VariantsWindow  # noqa: E402
 
 IMAGES = ROOT / "_docs" / "imagens"
@@ -203,6 +204,13 @@ def capture_profiles(window: MainWindow) -> None:
     window.backend.profiles.save("Revisar a API", LaunchChoice(Agent.CLAUDE, Origin.ACCOUNT, API, "opus"))
     window.profiles_group.show_profiles(window.backend.profiles.load())
     save_screenshot(window, IMAGES / "perfis.png")
+    _, edit, _ = window.profiles_group.rows["Meu site"]
+    edit.emit("clicked")
+    editor = find_window(ProfileWindow)
+    require(editor.save_button.get_sensitive)
+    editor.banner.set_revealed(False)  # the folder of the example does not exist
+    save_screenshot(editor, IMAGES / "editar-perfil.png")
+    editor.close()
 
 
 def capture_log(window: MainWindow) -> None:

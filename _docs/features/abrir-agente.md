@@ -21,7 +21,7 @@ Abre um agente de código já configurado. [Como usar](../../GUIA.md#abrir-um-ag
 | Pastas recentes | As 5 últimas usadas que ainda existem |
 | Aviso de destino | Diz se a conversa fica no computador ou para qual empresa vai |
 | Aviso de contexto | Avisa quando o modelo local tem menos de 64 mil tokens ou não define o contexto |
-| Escolhas salvas | Cada agente volta com as últimas escolhas dele |
+| Escolhas salvas | Cada agente volta com as últimas escolhas dele. As mesmas opções podem virar um [perfil](perfis.md) |
 | Onde abrir | Terminal, Herdr ou Orca. Veja [Onde abrir](onde-abrir.md) |
 
 ## Regras
@@ -33,7 +33,8 @@ Abre um agente de código já configurado. [Como usar](../../GUIA.md#abrir-um-ag
 - Modos sem nenhuma proteção não são oferecidos.
 - A cópia separada só vale para conversa nova, em pasta com Git, e o Tropeiro nunca a apaga.
 - Só aparecem os agentes instalados.
+- Se a pasta, uma pasta adicional ou o agente não existir mais, ele não abre, e a janela diz o motivo.
 
 ## No código
 
-`domain/agent.py`, `domain/launch.py`, `domain/reasoning.py`, `infrastructure/agent_launcher.py`, `infrastructure/codex_catalog.py`, `infrastructure/choice_store.py` e `ui/agent_window.py`. Decisões nas ADRs [003](../adr/003-pastas-adicionais.md), [004](../adr/004-worktree.md) e [005](../adr/005-permissoes-do-opencode.md). Testes em `tests/unit/test_launch.py`, `tests/integration/test_agent.py` e, com os agentes reais, `tests/e2e/`.
+`domain/agent.py`, `domain/launch.py`, `domain/reasoning.py`, `infrastructure/agent_launcher.py`, `infrastructure/codex_catalog.py`, `infrastructure/choice_store.py`, `ui/agent_window.py`, `ui/recent_directories_button.py` e `ui/extra_directories_row.py`. Decisões nas ADRs [003](../adr/003-pastas-adicionais.md), [004](../adr/004-worktree.md) e [005](../adr/005-permissoes-do-opencode.md). Testes em `tests/unit/test_launch.py`, `tests/unit/test_reasoning.py`, `tests/integration/test_agent.py` e, com os agentes reais, `tests/e2e/`.

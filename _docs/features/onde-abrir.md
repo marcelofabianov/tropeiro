@@ -14,7 +14,7 @@ Escolhe o programa que recebe o agente. [Como usar](../../GUIA.md#onde-abrir).
 | Situação | O que acontece |
 |---|---|
 | Nunca foi instalado | Não aparece na lista |
-| Foi escolhido antes e removido | Aparece como "não encontrado", e abrir mostra um aviso |
+| Foi escolhido antes e removido | Aparece como "não encontrado", e abrir mostra um aviso. Em um perfil, dá para trocar pela [edição](perfis.md) |
 | Não há nenhum terminal | O automático avisa. O Orca funciona. O Herdr só funciona se já tiver uma janela |
 | O programa não responde | A janela avisa |
 

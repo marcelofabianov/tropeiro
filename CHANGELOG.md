@@ -13,9 +13,11 @@ Antes da 1.0.0, o que seria uma versão maior sobe a menor. Cada mudança entra 
 ### Novo
 
 - **Abrir em:** em **Abrir agente**, escolha onde o agente abre: Tilix, Ghostty, Ptyxis, Herdr ou Orca. A lista mostra os que estão instalados, e a escolha fica salva em cada agente e nos perfis. **Automático** continua usando o primeiro terminal encontrado.
+- **Editar perfil:** o lápis ao lado de cada perfil abre as escolhas dele para mudar qualquer uma, inclusive o nome. Se algo do perfil não existir mais, como a pasta ou o modelo, a janela avisa.
 
 ### Melhorado
 
+- **Perfis na janela principal:** cada um mostra só o nome, o agente e o modelo. Uma nuvem marca os que enviam o projeto para uma empresa, e os detalhes aparecem ao passar o mouse.
 - **Falha ao abrir pelo menu do GNOME:** a janela do Tropeiro aparece com o motivo. Antes, aparecia sem explicação.
 
 ## [1.0.0] - 2026-12-29

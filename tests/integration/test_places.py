@@ -200,8 +200,8 @@ def test_the_window_warns_about_a_removed_place(open_agents, backend, choice_for
 def test_a_profile_opens_in_its_place(window, backend, places, choice_for, messages):
     backend.profiles.save("Site", choice_for(Place.ORCA))
     window._on_profiles_changed()
-    row, _ = window.profiles_group.rows["Site"]
-    assert "Orca" in row.get_subtitle()
+    row, *_ = window.profiles_group.rows["Site"]
+    assert "Orca" in row.get_tooltip_text()
     row.emit("activated")
     assert wait_until(lambda: places.calls("orca-ide")[-1:] and places.calls("orca-ide")[-1][0] == "terminal")
     assert messages == ["Abrindo no Orca…"]

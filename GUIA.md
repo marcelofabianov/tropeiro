@@ -241,13 +241,17 @@ Um perfil guarda com um nome todas as escolhas de **Abrir agente**: agente, mode
 
    <img src="_docs/imagens/salvar-perfil.png" width="420" alt="Janela que pede o nome do perfil">
 
-Os perfis aparecem na janela principal. Cada um mostra o agente, o modelo, a pasta e se a conversa é local ou vai para a nuvem.
+Os perfis aparecem na janela principal, com o agente e o modelo. O ícone de nuvem marca os que enviam o conteúdo do projeto para uma empresa. Passe o mouse no perfil para ver a pasta e onde ele abre.
 
 <img src="_docs/imagens/perfis.png" width="300" alt="Janela principal com dois perfis">
 
 - **Abrir:** clique no perfil. Outra forma é clicar com o botão direito no ícone do aplicativo e escolher o nome. No menu, os que usam a nuvem têm "(nuvem)" ao lado.
-- **Alterar:** faça as escolhas de novo e salve com o mesmo nome. O aplicativo avisa que vai substituir.
+- **Editar:** clique no lápis, mude o que quiser, inclusive o nome, e clique em **Salvar alterações**. Fechar a janela sem salvar não muda nada.
 - **Apagar:** clique na lixeira e confirme. O projeto e as conversas não são apagados.
+
+<img src="_docs/imagens/editar-perfil.png" width="420" alt="Janela para editar um perfil, com o nome e as escolhas">
+
+Se algo do perfil não existir mais, como a pasta ou o modelo, um aviso aparece no topo dessa janela. Com o Ollama parado, um perfil local pode ser editado, mas sem trocar de modelo.
 
 Perfis com modelo local precisam do Ollama ligado. A janela principal avisa se ele estiver parado, mas o menu do ícone não. Se um perfil do menu não puder abrir, como quando a pasta foi apagada, a janela principal aparece com o motivo.
 
@@ -282,8 +286,8 @@ O Tropeiro acessa a internet só para ler a lista de modelos em `ollama.com`. Qu
 | Um agente não aparece na lista | Confira se ele está instalado: rode o nome dele (`opencode`, `claude` ou `codex`) no terminal |
 | Os perfis não aparecem no botão direito | Rode `make install` na pasta do projeto |
 | "Nenhum terminal encontrado" | Instale o Tilix, o Ghostty ou o Ptyxis, ou escolha o Orca em **Abrir em** |
-| "Herdr não foi encontrado", ou outro programa | Ele foi escolhido antes e não está mais instalado. Escolha outro em **Abrir em** e, se for um perfil, salve-o de novo com o mesmo nome |
+| "Herdr não foi encontrado", ou outro programa | Ele foi escolhido antes e não está mais instalado. Escolha outro em **Abrir em** ou, se for um perfil, edite-o pelo lápis |
 | "Orca não respondeu", ou outro programa | Abra o programa uma vez por fora do Tropeiro e tente de novo |
-| "A pasta não existe mais" | Escolha outra pasta em **Abrir agente** |
+| "A pasta não existe mais" | Escolha outra pasta em **Abrir agente** ou, se for um perfil, edite-o pelo lápis |
 | "A cópia separada precisa de uma pasta com Git" | Escolha uma pasta com Git ou desligue a **Cópia separada** |
-| "Uma das pastas adicionais não existe mais" | Abra **Abrir agente**, que já tira da lista as que sumiram, e salve o perfil de novo |
+| "Uma das pastas adicionais não existe mais" | Edite o perfil pelo lápis e salve: as que sumiram já saem da lista |
