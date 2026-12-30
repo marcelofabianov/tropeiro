@@ -13,6 +13,8 @@ from tropeiro.infrastructure.choice_store import (
 
 _SAVE = f"REPLACE INTO profile (id, name, {CHOICE_COLUMNS}) VALUES (:id, :name, {CHOICE_PARAMETERS})"
 
+_UPDATE = f"UPDATE profile SET (name, {CHOICE_COLUMNS}) = (:name, {CHOICE_PARAMETERS}) WHERE id = :id"
+
 
 class ProfileStore:
     def __init__(self, database: sqlite3.Connection) -> None:
@@ -34,6 +36,12 @@ class ProfileStore:
             self._database.execute(
                 _SAVE, {"id": profile_id, "name": clean_name(name), **flatten_choice(choice)}
             )
+
+    def update(self, profile: Profile) -> None:
+        """Unlike save, it fails if another profile has the name."""
+        values = {"id": profile.id, "name": clean_name(profile.name), **flatten_choice(profile.choice)}
+        with self._database:
+            self._database.execute(_UPDATE, values)
 
     def delete(self, profile_id: int) -> None:
         with self._database:

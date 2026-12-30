@@ -173,12 +173,19 @@ def name_effort(effort: str | None) -> str:
 
 
 def describe_profile(choice: LaunchChoice) -> str:
+    return f"{AGENTS[choice.agent]} - {choice.model or ACCOUNT_DEFAULT_MODEL}"
+
+
+def explain_profile(choice: LaunchChoice) -> str:
+    """What does not fit in the list."""
     local = choice.origin is Origin.OLLAMA
     destination = "Local" if local else f"Nuvem: {COMPANIES[choice.agent]}"
-    model = choice.model or ACCOUNT_DEFAULT_MODEL
     place = "" if choice.place is Place.AUTOMATIC else f" · {PLACES[choice.place]}"
-    title = f"{AGENTS[choice.agent]} · {model} · {destination}{place}"
-    return f"{title}\n{choice.directory}{_describe_folders(choice)}"
+    return f"{destination}{place}\n{choice.directory}{_describe_folders(choice)}"
+
+
+def describe_cloud(agent: Agent) -> str:
+    return f"Nuvem: o conteúdo do projeto é enviado à {COMPANIES[agent]}"
 
 
 def _describe_folders(choice: LaunchChoice) -> str:

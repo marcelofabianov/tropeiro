@@ -81,7 +81,7 @@ def test_the_name_is_required_and_replacing_is_announced(open_agents, backend, c
 
 
 def test_opens_in_the_terminal(show, terminal, backend, cloud):
-    row, _ = show("Site <b>&", cloud)
+    row, *_ = show("Site <b>&", cloud)
     assert row.get_title() == "Site <b>&"
     row.emit("activated")
     assert terminal()[0] == f"--working-directory={cloud.directory}"
@@ -91,7 +91,7 @@ def test_opens_in_the_terminal(show, terminal, backend, cloud):
 def test_a_local_profile_needs_ollama(show, terminal, backend, project, monkeypatch):
     opened = []
     monkeypatch.setattr("tropeiro.ui.main_window.open_agent", opened.append)
-    row, _ = show("local", LaunchChoice(Agent.CLAUDE, Origin.OLLAMA, str(project), "q:1"))
+    row, *_ = show("local", LaunchChoice(Agent.CLAUDE, Origin.OLLAMA, str(project), "q:1"))
     row.emit("activated")
     assert opened == []
     assert backend.choices.load().last is None
@@ -101,7 +101,7 @@ def test_a_failure_is_explained(show, window, terminal, cloud, monkeypatch):
     messages = []
     monkeypatch.setattr("tropeiro.ui.main_window.show_toast", lambda _overlay, text: messages.append(text))
     monkeypatch.setattr(terminals, "TERMINALS", {"no-such-terminal": None})
-    row, _ = show("Site", cloud)
+    row, *_ = show("Site", cloud)
     row.emit("activated")
     assert wait_until(lambda: messages)
     assert "Nenhum terminal encontrado" in messages[0]
@@ -109,7 +109,7 @@ def test_a_failure_is_explained(show, window, terminal, cloud, monkeypatch):
 
 def test_deletes_after_confirming(show, window, backend, cloud):
     backend.shortcut.install([])
-    _, button = show("Site", cloud)
+    *_, button = show("Site", cloud)
     button.emit("clicked")
     answer(window, "cancel")
     assert backend.profiles.load()

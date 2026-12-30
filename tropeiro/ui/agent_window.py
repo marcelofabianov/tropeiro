@@ -29,7 +29,7 @@ from tropeiro.infrastructure.agent_launcher import (
     open_agent,
 )
 from tropeiro.infrastructure.background import answer_later
-from tropeiro.infrastructure.choice_store import ChoiceStore
+from tropeiro.infrastructure.choice_store import ChoiceStore, SavedChoices
 from tropeiro.infrastructure.codex_catalog import list_codex_models
 from tropeiro.infrastructure.ollama_api import OllamaApi
 from tropeiro.infrastructure.profile_store import ProfileStore
@@ -59,15 +59,21 @@ class AgentWindow(Adw.Window):
         self._store = store
         self._profiles = profiles
         self._on_profile_saved = on_profile_saved
-        self._saved = store.load()
+        self._saved = self._load_saved()
         self._context_tokens: int | None = None
         self._account_efforts: dict[str | None, Efforts] = {}
         self._query = 0  # discards answers to choices that have already changed
-        self.directory = str(Path.home())
+        self.directory = self._start_directory()
         self._create_rows()
         self._create_buttons()
         self._build()
         self._show_agents()
+
+    def _load_saved(self) -> SavedChoices:
+        return self._store.load()
+
+    def _start_directory(self) -> str:
+        return str(Path.home())
 
     def _create_rows(self) -> None:
         self.agents = ChoiceRow("Agente", self._on_agent_changed)
@@ -88,7 +94,7 @@ class AgentWindow(Adw.Window):
     def _create_buttons(self) -> None:
         self.save_button = Gtk.Button(label="Salvar como perfil", sensitive=False)
         self.save_button.add_css_class("pill")
-        self.save_button.connect("clicked", self._ask_profile_name)
+        self.save_button.connect("clicked", self._on_save)
         self.open_button = Gtk.Button(label="Abrir", sensitive=False)
         self.open_button.add_css_class("pill")
         self.open_button.add_css_class("suggested-action")
@@ -114,12 +120,16 @@ class AgentWindow(Adw.Window):
         buttons.append(self.open_button)
         footer.append(buttons)
         page = Adw.PreferencesPage()
-        page.add(self.choices)
+        for group in self._list_groups():
+            page.add(group)
         self.toasts = Adw.ToastOverlay(child=page)
-        view = with_header(self.toasts)
-        view.add_bottom_bar(footer)  # where the content goes must be visible without scrolling
-        self.set_content(view)
+        self.view = with_header(self.toasts)
+        self.view.add_bottom_bar(footer)  # where the content goes must be visible without scrolling
+        self.set_content(self.view)
         close_on_escape(self)
+
+    def _list_groups(self) -> list[Adw.PreferencesGroup]:
+        return [self.choices]
 
     @property
     def _previous(self) -> LaunchChoice | None:
@@ -292,7 +302,7 @@ class AgentWindow(Adw.Window):
         self.directory_row.set_subtitle(directory)
         self._show_worktree()
 
-    def _ask_profile_name(self, _button: Gtk.Button) -> None:
+    def _on_save(self, _button: Gtk.Button) -> None:
         existing = [profile.name for profile in self._profiles.load()]
         ProfileDialog(Path(self.directory).name, existing, self._save_profile).present(self)
 

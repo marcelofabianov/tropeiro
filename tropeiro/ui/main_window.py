@@ -35,6 +35,7 @@ from tropeiro.ui.library_window import LibraryWindow
 from tropeiro.ui.loaded_models_group import LoadedModelsGroup
 from tropeiro.ui.log_window import LogWindow
 from tropeiro.ui.models_window import ModelsWindow
+from tropeiro.ui.profile_window import ProfileWindow
 from tropeiro.ui.profiles_group import ProfilesGroup
 from tropeiro.ui.widgets import confirm_destructive, link_row, show_toast, with_header
 
@@ -108,7 +109,9 @@ class MainWindow(Adw.ApplicationWindow):
         self.downloads_group = DownloadsGroup(self.backend.downloads)
         self._finished_signal = self.backend.downloads.connect("finished", self._on_download_finished)
         self.loaded = LoadedModelsGroup(self.backend.api, partial(show_toast, self.toasts), self._read_models)
-        self.profiles_group = ProfilesGroup(self._open_profile, self._confirm_delete_profile)
+        self.profiles_group = ProfilesGroup(
+            self._open_profile, self._edit_profile, self._confirm_delete_profile
+        )
         self.profiles_group.show_profiles(self.backend.profiles.load())
         buttons = Gtk.Box(spacing=_BUTTON_SPACING, halign=Gtk.Align.CENTER)
         buttons.append(self.toggle_button)
@@ -160,6 +163,12 @@ class MainWindow(Adw.ApplicationWindow):
     def _open_agent(self) -> None:
         backend = self.backend
         AgentWindow(self, backend.api, backend.choices, backend.profiles, self._on_profiles_changed).present()
+
+    def _edit_profile(self, profile: Profile) -> None:
+        backend = self.backend
+        ProfileWindow(
+            self, backend.api, backend.choices, backend.profiles, profile, self._on_profiles_changed
+        ).present()
 
     def _on_profiles_changed(self) -> None:
         profiles = self.backend.profiles.load()

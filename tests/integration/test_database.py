@@ -9,6 +9,7 @@ from tropeiro.domain.agent import Agent, Origin, Permission, Session
 from tropeiro.domain.catalog import CatalogModel
 from tropeiro.domain.launch import LaunchChoice
 from tropeiro.domain.place import Place
+from tropeiro.domain.profile import Profile
 from tropeiro.infrastructure.catalog_store import CatalogStore
 from tropeiro.infrastructure.choice_store import ChoiceStore, decode_choice, encode_choice
 from tropeiro.infrastructure.database import _MIGRATIONS, open_database
@@ -134,6 +135,19 @@ def test_profiles_are_replaced_by_name_and_ids_are_not_reused(file):
     store.save("new", codex)
     assert store.find(water.id) is None
     assert [profile.name for profile in store.load()] == ["new", "zoo"]
+
+
+def test_changing_a_profile_never_replaces_another(file):
+    codex = LaunchChoice(Agent.CODEX, Origin.ACCOUNT, "/b")
+    store = ProfileStore(open_database(file))
+    store.save("a", codex)
+    store.save("b", codex)
+    a, b = store.load()
+    with pytest.raises(sqlite3.IntegrityError):
+        store.update(Profile(a.id, "b", codex))
+    changed = Profile(a.id, "c", LaunchChoice(Agent.CLAUDE, Origin.ACCOUNT, "/c", place=Place.ORCA))
+    store.update(changed)
+    assert store.load() == [b, changed]
 
 
 def test_a_file_of_the_first_version_keeps_its_data(file):

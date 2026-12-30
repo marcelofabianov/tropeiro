@@ -12,7 +12,7 @@ Tudo o que o Tropeiro faz hoje, por área. Cada arquivo diz o que existe, as reg
 | [Modelos instalados](modelos-instalados.md) | Lista por tamanho e apagar |
 | [Abrir agente](abrir-agente.md) | opencode, Claude Code e Codex, com modelo, raciocínio, permissões, conversa, pastas e worktree |
 | [Onde abrir](onde-abrir.md) | Terminais, Herdr e Orca |
-| [Perfis](perfis.md) | Salvar, abrir, substituir e apagar |
+| [Perfis](perfis.md) | Salvar, editar, abrir, substituir e apagar |
 | [Menu e dados](menu-e-dados.md) | Atalho do GNOME, linha de comando e banco local |
 
 O que ficou de fora, e por quê, está em [ONDAS.md](../../ONDAS.md#fora-do-escopo). As funcionalidades de cada versão estão no [CHANGELOG.md](../../CHANGELOG.md).
