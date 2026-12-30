@@ -1,4 +1,4 @@
-"""Chooses a coding agent and how to open it in the terminal."""
+"""Chooses a coding agent, how to open it and where."""
 
 import sqlite3
 from collections.abc import Callable
@@ -19,8 +19,16 @@ from tropeiro.domain.agent import (
 )
 from tropeiro.domain.launch import LaunchChoice
 from tropeiro.domain.model import InstalledModel, ModelDetails
+from tropeiro.domain.place import Place
 from tropeiro.domain.reasoning import CLAUDE_ACCOUNT_MODELS, AccountModel, Efforts, ollama_efforts
-from tropeiro.infrastructure.agent_launcher import installed_agents, is_in_git, open_in_terminal
+from tropeiro.infrastructure.agent_launcher import (
+    LaunchFailure,
+    installed_agents,
+    installed_places,
+    is_in_git,
+    open_agent,
+)
+from tropeiro.infrastructure.background import answer_later
 from tropeiro.infrastructure.choice_store import ChoiceStore
 from tropeiro.infrastructure.codex_catalog import list_codex_models
 from tropeiro.infrastructure.ollama_api import OllamaApi
@@ -75,6 +83,7 @@ class AgentWindow(Adw.Window):
         self.directory_row.connect("activated", self._pick_directory)
         self.extra = ExtraDirectoriesRow(self._pick_extra_directory, self._show_destination)
         self.worktree = Adw.SwitchRow(title="Cópia separada (worktree)")
+        self.places = ChoiceRow("Abrir em", self._explain_place)
 
     def _create_buttons(self) -> None:
         self.save_button = Gtk.Button(label="Salvar como perfil", sensitive=False)
@@ -86,10 +95,10 @@ class AgentWindow(Adw.Window):
         self.open_button.connect("clicked", self._open)
 
     def _build(self) -> None:
-        choices = Adw.PreferencesGroup()
+        self.choices = Adw.PreferencesGroup()
         choice_rows = (self.agents, self.origins, self.models, self.efforts, self.permissions, self.sessions)
-        for row in (*choice_rows, self.directory_row, self.extra, self.worktree):
-            choices.add(row)
+        for row in (*choice_rows, self.directory_row, self.extra, self.worktree, self.places):
+            self.choices.add(row)
         footer = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL,
             spacing=_SPACING,
@@ -105,7 +114,7 @@ class AgentWindow(Adw.Window):
         buttons.append(self.open_button)
         footer.append(buttons)
         page = Adw.PreferencesPage()
-        page.add(choices)
+        page.add(self.choices)
         self.toasts = Adw.ToastOverlay(child=page)
         view = with_header(self.toasts)
         view.add_bottom_bar(footer)  # where the content goes must be visible without scrolling
@@ -137,8 +146,20 @@ class AgentWindow(Adw.Window):
         self.origins.fill(origins, previous and previous.origin)
         sessions = [(labels.describe_session(agent, item)[0], item) for item in sessions_for(agent)]
         self.sessions.fill(sessions, previous and previous.session)
+        self._show_places(previous and previous.place)
         self._show_permissions(previous and previous.permission)
         self.load_models()
+
+    def _show_places(self, previous: Place | None) -> None:
+        installed = installed_places()
+        # Changing it in silence would open the agent where the user did not choose.
+        removed = [previous] if previous and previous not in installed else []
+        items = [(labels.name_place(place, place in installed), place) for place in installed + removed]
+        self.places.fill(items, previous)
+        self._explain_place()
+
+    def _explain_place(self) -> None:
+        self.places.set_subtitle(labels.describe_place(self.places.value))
 
     def _on_origin_changed(self) -> None:
         self._show_permissions(self.permissions.value)
@@ -296,6 +317,7 @@ class AgentWindow(Adw.Window):
             context_tokens=self._context_tokens,
             extra_directories=self._extra_directories,
             worktree=self.worktree.get_active() and self.worktree.get_sensitive(),
+            place=self.places.value,
         )
 
     def _open(self, _button: Gtk.Button) -> None:
@@ -306,8 +328,18 @@ class AgentWindow(Adw.Window):
             show_toast(self.toasts, f"Não foi possível salvar as escolhas: {error}")
             return
         self._saved = self._store.load()
-        failure = open_in_terminal(choice)
-        if failure:
-            show_toast(self.toasts, labels.describe_failure(failure, choice))
+        self._show_opening(True)
+        answer_later(partial(open_agent, choice), partial(self._on_opened, choice))
+
+    def _on_opened(self, choice: LaunchChoice, failure: LaunchFailure | None, error: str | None) -> None:
+        self._show_opening(False)
+        if failure or error:
+            text = labels.describe_failure(failure or LaunchFailure.PLACE_FAILED, choice)
+            show_toast(self.toasts, text)
         else:
             self.close()
+
+    def _show_opening(self, opening: bool) -> None:
+        self.open_button.set_label("Abrindo…" if opening else "Abrir")
+        self.choices.set_sensitive(not opening)
+        self._allow_opening(not opening)

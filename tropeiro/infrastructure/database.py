@@ -58,6 +58,10 @@ _MIGRATIONS = (  # never change one that was released: add another
     ALTER TABLE agent_choice ADD COLUMN worktree INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE profile ADD COLUMN worktree INTEGER NOT NULL DEFAULT 0;
     """,
+    """
+    ALTER TABLE agent_choice ADD COLUMN place TEXT NOT NULL DEFAULT 'automatic';
+    ALTER TABLE profile ADD COLUMN place TEXT NOT NULL DEFAULT 'automatic';
+    """,
 )
 
 

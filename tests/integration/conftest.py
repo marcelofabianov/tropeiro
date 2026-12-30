@@ -4,10 +4,12 @@ import os
 import pytest
 
 from tests.support.agents import ready
+from tests.support.fake_places import FakePlaces
 from tests.support.gtk import find_window, wait_until
 from tests.support.user_unit import SYSTEMCTL, UserUnit
 from tropeiro.domain.agent import Agent
 from tropeiro.domain.service import ServiceState
+from tropeiro.infrastructure import herdr
 from tropeiro.infrastructure.database import open_database
 from tropeiro.infrastructure.journal import ServiceJournal
 from tropeiro.infrastructure.library_site import LibrarySite
@@ -93,13 +95,12 @@ def project(tmp_path):
 
 
 @pytest.fixture
-def terminal(tmp_path, monkeypatch):
-    """Puts the fake programs before the real ones and returns what the terminal received."""
-    programs, record = tmp_path / "bin", tmp_path / "terminal.txt"
+def places(tmp_path, monkeypatch):
+    """Puts the fake programs before the real ones, which must never be opened."""
+    programs = tmp_path / "bin"
     programs.mkdir()
+    fakes = FakePlaces(tmp_path, programs)
     (tmp_path / "catalog.json").write_text(json.dumps(CATALOG))
-    write = f"#!/bin/sh\nprintf '%s\\n' \"$@\" > '{record}.tmp'; mv '{record}.tmp' '{record}'\n"
-    (programs / "tilix").write_text(write)
     for agent in Agent:
         (programs / agent).write_text(
             f"#!/bin/sh\n[ \"$1\" = debug ] && exec cat '{tmp_path}/catalog.json'\n"
@@ -108,14 +109,14 @@ def terminal(tmp_path, monkeypatch):
     for program in programs.iterdir():
         program.chmod(0o755)
     monkeypatch.setenv("PATH", f"{programs}:{os.environ['PATH']}")
+    monkeypatch.setattr(herdr, "has_window", lambda: True)
+    return fakes
 
-    def read():
-        assert wait_until(record.exists)
-        lines = record.read_text().splitlines()
-        record.unlink()
-        return lines
 
-    return read
+@pytest.fixture
+def terminal(places):
+    """Returns what the terminal received."""
+    return places.read_terminal
 
 
 @pytest.fixture

@@ -1,31 +1,24 @@
-"""Opens the agents installed on this computer in a terminal."""
+"""Opens the agents installed on this computer in the chosen place."""
 
 import os
 import re
-import shlex
 import shutil
 import signal
 import subprocess
 import sys
-from collections.abc import Callable
 from enum import StrEnum
 from pathlib import Path
 
-from gi.repository import Gio, GLib
-
 from tropeiro.domain.agent import Agent
 from tropeiro.domain.launch import LaunchChoice, LaunchPlan
+from tropeiro.domain.place import Place
 from tropeiro.infrastructure.choice_store import encode_choice
+from tropeiro.infrastructure.herdr import open_in_herdr
+from tropeiro.infrastructure.orca import open_in_orca
+from tropeiro.infrastructure.terminals import NoTerminalError, PlaceError, open_terminal
 
 ENTRY_POINT = Path(__file__).resolve().parents[2] / "scripts" / "tropeiro"
 ENTER_AGENT_FLAG = "--enter-agent"
-
-# In order of preference, and how each one takes the directory and the command.
-TERMINALS: dict[str, Callable[[str, list[str]], list[str]]] = {
-    "tilix": lambda folder, command: [f"--working-directory={folder}", f"--command={shlex.join(command)}"],
-    "ghostty": lambda folder, command: [f"--working-directory={folder}", "-e", *command],
-    "ptyxis": lambda folder, command: ["--new-window", f"--working-directory={folder}", "--", *command],
-}
 
 
 class LaunchFailure(StrEnum):
@@ -34,7 +27,8 @@ class LaunchFailure(StrEnum):
     EXTRA_DIRECTORY_MISSING = "extra-directory-missing"
     GIT_MISSING = "git-missing"
     TERMINAL_MISSING = "terminal-missing"
-    TERMINAL_FAILED = "terminal-failed"
+    PLACE_MISSING = "place-missing"
+    PLACE_FAILED = "place-failed"
 
 
 def extend_path() -> None:
@@ -51,12 +45,34 @@ def installed_agents() -> list[Agent]:
     return [agent for agent in Agent if shutil.which(agent)]
 
 
-def open_in_terminal(choice: LaunchChoice) -> LaunchFailure | None:
-    """The terminal runs our entry point, which becomes the agent.
+def installed_places() -> list[Place]:
+    return [place for place in Place if is_installed(place)]
+
+
+def is_installed(place: Place) -> bool:
+    return place is Place.AUTOMATIC or shutil.which(place) is not None
+
+
+def open_agent(choice: LaunchChoice) -> LaunchFailure | None:
+    """The place runs our entry point, which becomes the agent. It may take seconds to start.
 
     The choice goes along: read from the database, it could already be the one of another launch,
     and a local project would open in the cloud.
     """
+    failure = _find_what_is_missing(choice)
+    if failure:
+        return failure
+    command = [sys.executable, str(ENTRY_POINT), ENTER_AGENT_FLAG, encode_choice(choice)]
+    try:
+        _open_place(choice.place, choice.directory, command)
+    except NoTerminalError:
+        return LaunchFailure.TERMINAL_MISSING
+    except PlaceError:
+        return LaunchFailure.PLACE_FAILED
+    return None
+
+
+def _find_what_is_missing(choice: LaunchChoice) -> LaunchFailure | None:
     if choice.agent not in installed_agents():
         return LaunchFailure.AGENT_MISSING
     if not Path(choice.directory).is_dir():
@@ -65,16 +81,16 @@ def open_in_terminal(choice: LaunchChoice) -> LaunchFailure | None:
         return LaunchFailure.EXTRA_DIRECTORY_MISSING
     if choice.worktree and not is_in_git(choice.directory):
         return LaunchFailure.GIT_MISSING
-    terminal = next((name for name in TERMINALS if shutil.which(name)), None)
-    if not terminal:
-        return LaunchFailure.TERMINAL_MISSING
-    command = [sys.executable, str(ENTRY_POINT), ENTER_AGENT_FLAG, encode_choice(choice)]
-    try:
-        arguments = TERMINALS[terminal](choice.directory, command)
-        Gio.Subprocess.new([terminal, *arguments], Gio.SubprocessFlags.NONE)
-    except GLib.Error:
-        return LaunchFailure.TERMINAL_FAILED
-    return None
+    return None if is_installed(choice.place) else LaunchFailure.PLACE_MISSING
+
+
+def _open_place(place: Place, folder: str, command: list[str]) -> None:
+    if place is Place.HERDR:
+        open_in_herdr(folder, command)
+    elif place is Place.ORCA:
+        open_in_orca(folder, command)
+    else:
+        open_terminal(folder, command, None if place is Place.AUTOMATIC else place)
 
 
 def become_agent(plan: LaunchPlan, directory: str) -> None:
