@@ -67,6 +67,7 @@ Os testes usam um serviço temporário do usuário e uma API falsa. Os agentes i
 
 | Documento | O que tem |
 |---|---|
+| [Funcionalidades](_docs/features/README.md) | Tudo o que o aplicativo faz, por área |
 | [AGENTS.md](AGENTS.md) | Estrutura e regras do código |
 | [Pilares](_docs/desenvolvimento/pilares.md) | O que vence quando dois princípios entram em conflito |
 | [Ferramentas](_docs/desenvolvimento/ferramentas.md) | O que cada verificação faz e o que fazer quando reprova |
